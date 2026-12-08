@@ -1,0 +1,62 @@
+##### FILE: app/src/main/java/com/shoghly/backup/DriveHelper.kt
+package com.shoghly.backup
+
+import android.content.Context
+import com.google.android.gms.auth.api.signin.GoogleSignIn
+import com.google.api.client.googleapis.extensions.android.gms.auth.GoogleAccountCredential
+import com.google.api.client.http.ByteArrayContent
+import com.google.api.client.http.javanet.NetHttpTransport
+import com.google.api.client.json.gson.GsonFactory
+import com.google.api.services.drive.Drive
+import com.google.api.services.drive.DriveScopes
+import com.shoghly.R
+import com.shoghly.i18n.LocaleHelper
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import com.google.api.services.drive.model.File as DriveFile
+
+object DriveHelper {
+    private const val NAME = "shoghly_backup.json"
+
+    private fun service(ctx: Context): Drive? {
+        val account = GoogleSignIn.getLastSignedInAccount(ctx)?.account ?: return null
+        val cred = GoogleAccountCredential.usingOAuth2(ctx, listOf(DriveScopes.DRIVE_FILE))
+        cred.selectedAccount = account
+        return Drive.Builder(
+            NetHttpTransport(),
+            GsonFactory.getDefaultInstance(),
+            cred
+        ).setApplicationName("Shoghly").build()
+    }
+
+    private fun findId(d: Drive): String? =
+        d.files().list()
+            .setQ("name = '$NAME' and trashed = false")
+            .setSpaces("drive")
+            .setFields("files(id,name)")
+            .execute().files?.firstOrNull()?.id
+
+    suspend fun upload(ctx: Context, json: String): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            val d = service(ctx) ?: error(LocaleHelper.str(ctx, R.string.err_sign_in_first))
+            val content = ByteArrayContent("application/json", json.toByteArray(Charsets.UTF_8))
+            val id = findId(d)
+            if (id == null) {
+                d.files().create(DriveFile().setName(NAME), content).setFields("id").execute()
+            } else {
+                d.files().update(id, DriveFile(), content).execute()
+            }
+            Unit
+        }
+    }
+
+    suspend fun download(ctx: Context): Result<String> = withContext(Dispatchers.IO) {
+        runCatching {
+            val d = service(ctx) ?: error(LocaleHelper.str(ctx, R.string.err_sign_in_first))
+            val id = findId(d) ?: error(LocaleHelper.str(ctx, R.string.err_no_backup))
+            d.files().get(id).executeMediaAsInputStream().use {
+                it.bufferedReader(Charsets.UTF_8).readText()
+            }
+        }
+    }
+}
