@@ -1,0 +1,2078 @@
+##### FILE: settings.gradle.kts
+pluginManagement {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+rootProject.name = "Shoghly"
+include(":app")
+
+##### FILE: build.gradle.kts
+plugins {
+    id("com.android.application") version "8.5.2" apply false
+    id("org.jetbrains.kotlin.android") version "2.0.20" apply false
+    id("org.jetbrains.kotlin.plugin.compose") version "2.0.20" apply false
+    id("com.google.devtools.ksp") version "2.0.20-1.0.25" apply false
+}
+
+##### FILE: gradle.properties
+org.gradle.jvmargs=-Xmx3g -Dfile.encoding=UTF-8
+android.useAndroidX=true
+android.nonTransitiveRClass=true
+kotlin.code.style=official
+
+##### FILE: app/build.gradle.kts
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+    id("org.jetbrains.kotlin.plugin.compose")
+    id("com.google.devtools.ksp")
+}
+
+android {
+    namespace = "com.shoghly"
+    compileSdk = 34
+
+    defaultConfig {
+        applicationId = "com.shoghly"
+        minSdk = 24
+        targetSdk = 34
+        versionCode = 1
+        versionName = "1.0.0"
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    kotlinOptions {
+        jvmTarget = "17"
+    }
+
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
+
+    packaging {
+        resources {
+            excludes += setOf(
+                "/META-INF/{AL2.0,LGPL2.1}",
+                "META-INF/DEPENDENCIES",
+                "META-INF/INDEX.LIST",
+                "META-INF/LICENSE*",
+                "META-INF/NOTICE*"
+            )
+        }
+    }
+}
+
+dependencies {
+    implementation("androidx.core:core-ktx:1.13.1")
+    implementation("androidx.activity:activity-compose:1.9.2")
+    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.6")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.6")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.6")
+    implementation("androidx.navigation:navigation-compose:2.8.2")
+
+    // Compose
+    implementation(platform("androidx.compose:compose-bom:2024.09.00"))
+    implementation("androidx.compose.ui:ui")
+    implementation("androidx.compose.ui:ui-tooling-preview")
+    implementation("androidx.compose.material3:material3")
+    implementation("androidx.compose.material:material-icons-extended")
+
+    // Room
+    implementation("androidx.room:room-runtime:2.6.1")
+    implementation("androidx.room:room-ktx:2.6.1")
+    ksp("androidx.room:room-compiler:2.6.1")
+
+    // WorkManager
+    implementation("androidx.work:work-runtime-ktx:2.9.1")
+
+    // JSON
+    implementation("com.google.code.gson:gson:2.11.0")
+
+    // Google Sign-In + Drive API v3
+    implementation("com.google.android.gms:play-services-auth:21.2.0")
+    implementation("com.google.api-client:google-api-client-android:2.2.0") {
+        exclude(group = "org.apache.httpcomponents")
+    }
+    implementation("com.google.apis:google-api-services-drive:v3-rev20220815-2.0.0") {
+        exclude(group = "org.apache.httpcomponents")
+    }
+    implementation("com.google.http-client:google-http-client-gson:1.43.3")
+}
+
+##### FILE: app/src/main/AndroidManifest.xml
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <application
+        android:name=".App"
+        android:allowBackup="false"
+        android:icon="@android:drawable/ic_menu_my_calendar"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:theme="@android:style/Theme.Material.Light.NoActionBar">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+    </application>
+</manifest>
+
+##### FILE: app/src/main/res/values/strings.xml
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">شغلي</string>
+</resources>
+
+##### FILE: app/src/main/java/com/shoghly/data/Entities.kt
+package com.shoghly.data
+
+import androidx.room.Entity
+import androidx.room.Index
+import androidx.room.PrimaryKey
+
+object AttType {
+    const val IN = "IN"
+    const val OUT = "OUT"
+}
+
+object TaskTypes {
+    val all = listOf("تسليم", "تحصيل", "معاينة", "صيانة", "أخرى")
+}
+
+object ExpenseCategories {
+    val all = listOf("مواصلات", "مشتريات", "وجبات", "بنزين", "إكراميات", "أخرى")
+}
+
+@Entity(tableName = "attendance", indices = [Index("dayKey")])
+data class Attendance(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val type: String,
+    val recordedTimestamp: Long,
+    val elapsedAtRecord: Long,
+    val bootCount: Int,
+    val isTimeVerified: Boolean = false,
+    val dayKey: String
+)
+
+@Entity(tableName = "trips", indices = [Index("dayKey")])
+data class Trip(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val place: String,
+    val taskType: String,
+    val timestamp: Long,
+    val notes: String = "",
+    val dayKey: String
+)
+
+@Entity(tableName = "expenses", indices = [Index("dayKey")])
+data class Expense(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val amount: Double,
+    val category: String,
+    val details: String = "",
+    val timestamp: Long,
+    val dayKey: String
+)
+
+##### FILE: app/src/main/java/com/shoghly/data/Daos.kt
+package com.shoghly.data
+
+import androidx.room.*
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface AttendanceDao {
+    @Insert suspend fun insert(a: Attendance): Long
+    @Insert suspend fun insertAll(list: List<Attendance>)
+    @Update suspend fun update(a: Attendance)
+
+    @Query("SELECT * FROM attendance WHERE dayKey = :day ORDER BY recordedTimestamp")
+    fun observeDay(day: String): Flow<List<Attendance>>
+
+    @Query("SELECT * FROM attendance WHERE dayKey = :day ORDER BY recordedTimestamp")
+    suspend fun getDay(day: String): List<Attendance>
+
+    @Query("SELECT * FROM attendance WHERE isTimeVerified = 0")
+    suspend fun unverified(): List<Attendance>
+
+    @Query("SELECT * FROM attendance ORDER BY recordedTimestamp")
+    suspend fun getAll(): List<Attendance>
+
+    @Query("DELETE FROM attendance WHERE recordedTimestamp < :ts")
+    suspend fun deleteOlderThan(ts: Long)
+
+    @Query("DELETE FROM attendance")
+    suspend fun deleteAll()
+}
+
+@Dao
+interface TripDao {
+    @Insert suspend fun insert(t: Trip): Long
+    @Insert suspend fun insertAll(list: List<Trip>)
+    @Update suspend fun update(t: Trip)
+    @Delete suspend fun delete(t: Trip)
+
+    @Query("SELECT * FROM trips WHERE dayKey = :day ORDER BY timestamp")
+    fun observeDay(day: String): Flow<List<Trip>>
+
+    @Query("SELECT * FROM trips WHERE dayKey = :day ORDER BY timestamp")
+    suspend fun getDay(day: String): List<Trip>
+
+    @Query("SELECT COUNT(*) FROM trips WHERE dayKey = :day")
+    suspend fun countDay(day: String): Int
+
+    @Query(
+        "SELECT * FROM trips WHERE place LIKE '%' || :q || '%' " +
+            "OR notes LIKE '%' || :q || '%' ORDER BY timestamp DESC"
+    )
+    fun search(q: String): Flow<List<Trip>>
+
+    @Query("SELECT * FROM trips ORDER BY timestamp")
+    suspend fun getAll(): List<Trip>
+
+    @Query("DELETE FROM trips WHERE timestamp < :ts")
+    suspend fun deleteOlderThan(ts: Long)
+
+    @Query("DELETE FROM trips")
+    suspend fun deleteAll()
+}
+
+@Dao
+interface ExpenseDao {
+    @Insert suspend fun insert(e: Expense): Long
+    @Insert suspend fun insertAll(list: List<Expense>)
+    @Update suspend fun update(e: Expense)
+    @Delete suspend fun delete(e: Expense)
+
+    @Query("SELECT * FROM expenses WHERE dayKey = :day ORDER BY timestamp")
+    fun observeDay(day: String): Flow<List<Expense>>
+
+    @Query("SELECT * FROM expenses WHERE dayKey = :day ORDER BY timestamp")
+    suspend fun getDay(day: String): List<Expense>
+
+    @Query("SELECT * FROM expenses ORDER BY timestamp")
+    suspend fun getAll(): List<Expense>
+
+    @Query("DELETE FROM expenses WHERE timestamp < :ts")
+    suspend fun deleteOlderThan(ts: Long)
+
+    @Query("DELETE FROM expenses")
+    suspend fun deleteAll()
+}
+
+##### FILE: app/src/main/java/com/shoghly/data/AppDatabase.kt
+package com.shoghly.data
+
+import android.content.Context
+import androidx.room.Database
+import androidx.room.Room
+import androidx.room.RoomDatabase
+
+@Database(
+    entities = [Attendance::class, Trip::class, Expense::class],
+    version = 1,
+    exportSchema = false
+)
+abstract class AppDatabase : RoomDatabase() {
+    abstract fun attendanceDao(): AttendanceDao
+    abstract fun tripDao(): TripDao
+    abstract fun expenseDao(): ExpenseDao
+
+    companion object {
+        @Volatile private var instance: AppDatabase? = null
+
+        fun get(context: Context): AppDatabase =
+            instance ?: synchronized(this) {
+                instance ?: Room.databaseBuilder(
+                    context.applicationContext,
+                    AppDatabase::class.java,
+                    "shoghly.db"
+                ).build().also { instance = it }
+            }
+    }
+}
+
+##### FILE: app/src/main/java/com/shoghly/data/Repository.kt
+package com.shoghly.data
+
+import android.content.Context
+import android.os.SystemClock
+import android.provider.Settings
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+class Repository(context: Context) {
+    private val ctx = context.applicationContext
+    private val db = AppDatabase.get(ctx)
+    val attendance = db.attendanceDao()
+    val trips = db.tripDao()
+    val expenses = db.expenseDao()
+
+    /** تسجيل حضور/انصراف فوري بدون إنترنت */
+    suspend fun recordAttendance(type: String): Long {
+        val now = System.currentTimeMillis()
+        return attendance.insert(
+            Attendance(
+                type = type,
+                recordedTimestamp = now,
+                elapsedAtRecord = SystemClock.elapsedRealtime(),
+                bootCount = bootCount(ctx),
+                isTimeVerified = false,
+                dayKey = dayKey(now)
+            )
+        )
+    }
+
+    suspend fun addTrip(place: String, taskType: String, ts: Long, notes: String) {
+        trips.insert(
+            Trip(
+                place = place.trim(), taskType = taskType, timestamp = ts,
+                notes = notes.trim(), dayKey = dayKey(ts)
+            )
+        )
+    }
+
+    suspend fun addExpense(amount: Double, category: String, details: String) {
+        val now = System.currentTimeMillis()
+        expenses.insert(
+            Expense(
+                amount = amount, category = category,
+                details = details.trim(), timestamp = now, dayKey = dayKey(now)
+            )
+        )
+    }
+
+    suspend fun deleteOlderThan(ts: Long) {
+        attendance.deleteOlderThan(ts)
+        trips.deleteOlderThan(ts)
+        expenses.deleteOlderThan(ts)
+    }
+
+    companion object {
+        fun dayKey(ts: Long): String =
+            SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(ts))
+
+        fun todayKey(): String = dayKey(System.currentTimeMillis())
+
+        fun bootCount(ctx: Context): Int =
+            Settings.Global.getInt(ctx.contentResolver, Settings.Global.BOOT_COUNT, -1)
+
+        /** إجمالي ساعات العمل: يزاوج كل حضور مع أول انصراف بعده */
+        fun workedMillis(list: List<Attendance>): Long {
+            var total = 0L
+            var start: Long? = null
+            for (a in list.sortedBy { it.recordedTimestamp }) {
+                if (a.type == AttType.IN) {
+                    if (start == null) start = a.recordedTimestamp
+                } else if (start != null) {
+                    total += a.recordedTimestamp - start
+                    start = null
+                }
+            }
+            return total
+        }
+    }
+}
+
+##### FILE: app/src/main/java/com/shoghly/data/Prefs.kt
+package com.shoghly.data
+
+import android.content.Context
+
+object Prefs {
+    private fun sp(c: Context) =
+        c.applicationContext.getSharedPreferences("shoghly", Context.MODE_PRIVATE)
+
+    fun backupMode(c: Context): String = sp(c).getString("backup_mode", "off") ?: "off"
+    fun setBackupMode(c: Context, v: String) = sp(c).edit().putString("backup_mode", v).apply()
+
+    fun lastBackup(c: Context): Long = sp(c).getLong("last_backup", 0L)
+    fun setLastBackup(c: Context, v: Long) = sp(c).edit().putLong("last_backup", v).apply()
+}
+
+##### FILE: app/src/main/java/com/shoghly/data/Fmt.kt
+package com.shoghly.data
+
+import java.util.Calendar
+import java.util.Locale
+
+object Fmt {
+    fun time(ts: Long): String {
+        val c = Calendar.getInstance().apply { timeInMillis = ts }
+        val h = c.get(Calendar.HOUR).let { if (it == 0) 12 else it }
+        val m = c.get(Calendar.MINUTE)
+        val ap = if (c.get(Calendar.AM_PM) == Calendar.AM) "ص" else "م"
+        return String.format(Locale.US, "%d:%02d %s", h, m, ap)
+    }
+
+    fun duration(ms: Long): String {
+        val h = ms / 3_600_000
+        val m = (ms % 3_600_000) / 60_000
+        return String.format(Locale.US, "%d س %d د", h, m)
+    }
+
+    fun money(d: Double): String = String.format(Locale.US, "%.2f", d)
+
+    fun parseAmount(s: String): Double? {
+        val sb = StringBuilder()
+        for (ch in s.trim()) {
+            sb.append(
+                when (ch) {
+                    in '٠'..'٩' -> '0' + (ch - '٠')
+                    '٫', ',', '،' -> '.'
+                    else -> ch
+                }
+            )
+        }
+        return sb.toString().toDoubleOrNull()
+    }
+}
+
+object ReportBuilder {
+    fun build(
+        day: String,
+        att: List<Attendance>,
+        trips: List<Trip>,
+        exps: List<Expense>
+    ): String {
+        val sb = StringBuilder()
+        sb.appendLine("📋 تقرير يوم $day")
+        sb.appendLine()
+        val firstIn = att.firstOrNull { it.type == AttType.IN }
+        val lastOut = att.lastOrNull { it.type == AttType.OUT }
+        sb.appendLine("⏰ الحضور: ${firstIn?.let { Fmt.time(it.recordedTimestamp) } ?: "لم يُسجَّل"}")
+        sb.appendLine("🏁 الانصراف: ${lastOut?.let { Fmt.time(it.recordedTimestamp) } ?: "لم يُسجَّل"}")
+        val worked = Repository.workedMillis(att)
+        if (worked > 0) sb.appendLine("⌛ ساعات العمل: ${Fmt.duration(worked)}")
+        sb.appendLine()
+        sb.appendLine("🚗 المشاوير (${trips.size}):")
+        if (trips.isEmpty()) sb.appendLine("لا يوجد")
+        trips.forEachIndexed { i, t ->
+            sb.append("${i + 1}) ${Fmt.time(t.timestamp)} - ${t.place} (${t.taskType})")
+            if (t.notes.isNotBlank()) sb.append(" - ${t.notes}")
+            sb.appendLine()
+        }
+        sb.appendLine()
+        sb.appendLine("💰 المصاريف (${exps.size}):")
+        if (exps.isEmpty()) sb.appendLine("لا يوجد")
+        exps.forEachIndexed { i, e ->
+            sb.append("${i + 1}) ${e.category}: ${Fmt.money(e.amount)}")
+            if (e.details.isNotBlank()) sb.append(" - ${e.details}")
+            sb.appendLine()
+        }
+        sb.appendLine()
+        sb.appendLine("الإجمالي: ${Fmt.money(exps.sumOf { it.amount })}")
+        return sb.toString().trim()
+    }
+}
+
+##### FILE: app/src/main/java/com/shoghly/time/TrustedTime.kt
+package com.shoghly.time
+
+import android.content.Context
+import android.os.SystemClock
+import com.shoghly.data.AppDatabase
+import com.shoghly.data.Repository
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.net.HttpURLConnection
+import java.net.URL
+import java.text.SimpleDateFormat
+import java.util.Locale
+import java.util.TimeZone
+import kotlin.math.abs
+
+object TrustedTime {
+    /** trustedMs = الوقت الحقيقي، elapsedAt = قيمة elapsedRealtime لحظة أخذه */
+    data class Sample(val trustedMs: Long, val elapsedAt: Long)
+
+    private val urls = listOf(
+        "https://www.google.com",
+        "https://www.cloudflare.com",
+        "https://www.microsoft.com"
+    )
+
+    suspend fun fetch(): Sample? = withContext(Dispatchers.IO) {
+        for (u in urls) {
+            try {
+                val t0 = SystemClock.elapsedRealtime()
+                val c = URL(u).openConnection() as HttpURLConnection
+                c.requestMethod = "HEAD"
+                c.connectTimeout = 5000
+                c.readTimeout = 5000
+                c.instanceFollowRedirects = false
+                c.connect()
+                c.responseCode
+                val t1 = SystemClock.elapsedRealtime()
+                val header = c.getHeaderField("Date")
+                c.disconnect()
+                if (header == null) continue
+                val fmt = SimpleDateFormat("EEE, dd MMM yyyy HH:mm:ss zzz", Locale.US)
+                fmt.timeZone = TimeZone.getTimeZone("GMT")
+                val server = fmt.parse(header)?.time ?: continue
+                return@withContext Sample(server, (t0 + t1) / 2)
+            } catch (_: Exception) {
+            }
+        }
+        null
+    }
+}
+
+object TimeCorrector {
+    private const val THRESHOLD_MS = 120_000L
+
+    /** يرجع true لو خلص (أو مفيش حاجة تتصحح)، false لو مفيش إنترنت */
+    suspend fun run(ctx: Context): Boolean {
+        val dao = AppDatabase.get(ctx).attendanceDao()
+        val pending = dao.unverified()
+        if (pending.isEmpty()) return true
+
+        val sample = TrustedTime.fetch() ?: return false
+        val boot = Repository.bootCount(ctx)
+
+        for (a in pending) {
+            // الموبايل اتعمله إعادة تشغيل: elapsedRealtime بيبدأ من الصفر فمينفعش نحسب
+            val rebooted = a.bootCount != boot || sample.elapsedAt < a.elapsedAtRecord
+            if (rebooted) {
+                dao.update(a.copy(isTimeVerified = true))
+                continue
+            }
+            val actual = sample.trustedMs + (a.elapsedAtRecord - sample.elapsedAt)
+            if (abs(actual - a.recordedTimestamp) > THRESHOLD_MS) {
+                dao.update(
+                    a.copy(
+                        recordedTimestamp = actual,
+                        dayKey = Repository.dayKey(actual),
+                        isTimeVerified = true
+                    )
+                )
+            } else {
+                dao.update(a.copy(isTimeVerified = true))
+            }
+        }
+        return true
+    }
+}
+
+##### FILE: app/src/main/java/com/shoghly/time/TimeCorrectionWorker.kt
+package com.shoghly.time
+
+import android.content.Context
+import androidx.work.CoroutineWorker
+import androidx.work.WorkerParameters
+
+class TimeCorrectionWorker(
+    ctx: Context,
+    params: WorkerParameters
+) : CoroutineWorker(ctx, params) {
+
+    override suspend fun doWork(): Result =
+        if (TimeCorrector.run(applicationContext)) Result.success() else Result.retry()
+}
+
+##### FILE: app/src/main/java/com/shoghly/work/NotificationHelper.kt
+package com.shoghly.work
+
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import com.shoghly.MainActivity
+
+object NotificationHelper {
+    private const val CHANNEL = "reminders"
+
+    fun ensureChannel(ctx: Context) {
+        if (Build.VERSION.SDK_INT >= 26) {
+            val ch = NotificationChannel(CHANNEL, "التذكيرات", NotificationManager.IMPORTANCE_DEFAULT)
+            ctx.getSystemService(NotificationManager::class.java).createNotificationChannel(ch)
+        }
+    }
+
+    fun show(ctx: Context, id: Int, title: String, text: String, route: String) {
+        val nm = NotificationManagerCompat.from(ctx)
+        if (!nm.areNotificationsEnabled()) return
+        ensureChannel(ctx)
+        val intent = Intent(ctx, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra("route", route)
+        }
+        val pi = PendingIntent.getActivity(
+            ctx, id, intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val n = NotificationCompat.Builder(ctx, CHANNEL)
+            .setSmallIcon(android.R.drawable.ic_menu_my_calendar)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setContentIntent(pi)
+            .setAutoCancel(true)
+            .build()
+        try {
+            nm.notify(id, n)
+        } catch (_: SecurityException) {
+        }
+    }
+}
+
+##### FILE: app/src/main/java/com/shoghly/work/ReminderWorkers.kt
+package com.shoghly.work
+
+import android.content.Context
+import androidx.work.CoroutineWorker
+import androidx.work.WorkerParameters
+import com.shoghly.data.AppDatabase
+import com.shoghly.data.Repository
+
+class MorningWorker(ctx: Context, p: WorkerParameters) : CoroutineWorker(ctx, p) {
+    override suspend fun doWork(): Result {
+        NotificationHelper.show(
+            applicationContext, 1,
+            "صباح الخير 👋",
+            "لا تنسَ إضافة مشاوير اليوم.",
+            "trips"
+        )
+        return Result.success()
+    }
+}
+
+class EveningWorker(ctx: Context, p: WorkerParameters) : CoroutineWorker(ctx, p) {
+    override suspend fun doWork(): Result {
+        val n = AppDatabase.get(applicationContext).tripDao().countDay(Repository.todayKey())
+        val text = if (n == 0) {
+            "لم تسجّل أي مشوار اليوم. راجع مشاويرك ومصاريفك قبل نهاية اليوم."
+        } else {
+            "سجّلت $n مشاوير اليوم. راجع مشاويرك ومصاريفك قبل نهاية اليوم."
+        }
+        NotificationHelper.show(applicationContext, 2, "مراجعة نهاية اليوم", text, "home")
+        return Result.success()
+    }
+}
+
+##### FILE: app/src/main/java/com/shoghly/work/BackupWorker.kt
+package com.shoghly.work
+
+import android.content.Context
+import androidx.work.CoroutineWorker
+import androidx.work.WorkerParameters
+import com.google.android.gms.auth.api.signin.GoogleSignIn
+import com.shoghly.backup.BackupManager
+
+class BackupWorker(ctx: Context, p: WorkerParameters) : CoroutineWorker(ctx, p) {
+    override suspend fun doWork(): Result {
+        if (GoogleSignIn.getLastSignedInAccount(applicationContext) == null) {
+            return Result.success()
+        }
+        val r = BackupManager.backupToDrive(applicationContext)
+        return if (r.isSuccess) Result.success() else Result.retry()
+    }
+}
+
+##### FILE: app/src/main/java/com/shoghly/work/Scheduler.kt
+package com.shoghly.work
+
+import android.content.Context
+import androidx.work.Constraints
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import com.shoghly.data.Prefs
+import com.shoghly.time.TimeCorrectionWorker
+import java.util.Calendar
+import java.util.concurrent.TimeUnit
+
+object Scheduler {
+    private val online = Constraints.Builder()
+        .setRequiredNetworkType(NetworkType.CONNECTED)
+        .build()
+
+    fun scheduleAll(ctx: Context) {
+        scheduleReminders(ctx)
+        scheduleBackup(ctx, Prefs.backupMode(ctx))
+    }
+
+    private fun delayUntil(hour: Int, minute: Int): Long {
+        val c = Calendar.getInstance()
+        val now = c.timeInMillis
+        c.set(Calendar.HOUR_OF_DAY, hour)
+        c.set(Calendar.MINUTE, minute)
+        c.set(Calendar.SECOND, 0)
+        c.set(Calendar.MILLISECOND, 0)
+        if (c.timeInMillis <= now) c.add(Calendar.DAY_OF_YEAR, 1)
+        return c.timeInMillis - now
+    }
+
+    fun scheduleReminders(ctx: Context) {
+        val wm = WorkManager.getInstance(ctx)
+        wm.enqueueUniquePeriodicWork(
+            "morning_reminder", ExistingPeriodicWorkPolicy.KEEP,
+            PeriodicWorkRequestBuilder<MorningWorker>(24, TimeUnit.HOURS)
+                .setInitialDelay(delayUntil(8, 45), TimeUnit.MILLISECONDS).build()
+        )
+        wm.enqueueUniquePeriodicWork(
+            "evening_reminder", ExistingPeriodicWorkPolicy.KEEP,
+            PeriodicWorkRequestBuilder<EveningWorker>(24, TimeUnit.HOURS)
+                .setInitialDelay(delayUntil(17, 30), TimeUnit.MILLISECONDS).build()
+        )
+    }
+
+    /** mode: off / weekly / monthly */
+    fun scheduleBackup(ctx: Context, mode: String) {
+        val wm = WorkManager.getInstance(ctx)
+        val days = when (mode) {
+            "weekly" -> 7L
+            "monthly" -> 30L
+            else -> {
+                wm.cancelUniqueWork("auto_backup")
+                return
+            }
+        }
+        wm.enqueueUniquePeriodicWork(
+            "auto_backup", ExistingPeriodicWorkPolicy.UPDATE,
+            PeriodicWorkRequestBuilder<BackupWorker>(days, TimeUnit.DAYS)
+                .setConstraints(online).build()
+        )
+    }
+
+    fun enqueueTimeFix(ctx: Context) {
+        WorkManager.getInstance(ctx).enqueueUniqueWork(
+            "time_fix", ExistingWorkPolicy.REPLACE,
+            OneTimeWorkRequestBuilder<TimeCorrectionWorker>()
+                .setConstraints(online).build()
+        )
+    }
+}
+
+##### FILE: app/src/main/java/com/shoghly/backup/BackupManager.kt
+package com.shoghly.backup
+
+import android.content.Context
+import androidx.room.withTransaction
+import com.google.gson.Gson
+import com.shoghly.data.AppDatabase
+import com.shoghly.data.Attendance
+import com.shoghly.data.Expense
+import com.shoghly.data.Prefs
+import com.shoghly.data.Trip
+
+object BackupManager {
+    data class Backup(
+        val version: Int = 1,
+        val exportedAt: Long = 0L,
+        val attendance: List<Attendance>? = null,
+        val trips: List<Trip>? = null,
+        val expenses: List<Expense>? = null
+    )
+
+    private val gson = Gson()
+
+    suspend fun toJson(ctx: Context): String {
+        val db = AppDatabase.get(ctx)
+        val b = Backup(
+            exportedAt = System.currentTimeMillis(),
+            attendance = db.attendanceDao().getAll(),
+            trips = db.tripDao().getAll(),
+            expenses = db.expenseDao().getAll()
+        )
+        return gson.toJson(b)
+    }
+
+    /** يستبدل كل البيانات الحالية بمحتوى النسخة */
+    suspend fun restoreJson(ctx: Context, json: String): Result<Unit> = runCatching {
+        val b = gson.fromJson(json, Backup::class.java)
+        val att = b?.attendance
+        val trips = b?.trips
+        val exps = b?.expenses
+        if (att == null || trips == null || exps == null) error("ملف النسخة غير صالح")
+        val db = AppDatabase.get(ctx)
+        db.withTransaction {
+            db.attendanceDao().deleteAll()
+            db.tripDao().deleteAll()
+            db.expenseDao().deleteAll()
+            db.attendanceDao().insertAll(att)
+            db.tripDao().insertAll(trips)
+            db.expenseDao().insertAll(exps)
+        }
+    }
+
+    suspend fun backupToDrive(ctx: Context): Result<Unit> {
+        val r = runCatching { toJson(ctx) }
+        val json = r.getOrElse { return Result.failure(it) }
+        val up = DriveHelper.upload(ctx, json)
+        if (up.isSuccess) Prefs.setLastBackup(ctx, System.currentTimeMillis())
+        return up
+    }
+
+    suspend fun restoreFromDrive(ctx: Context): Result<Unit> {
+        val d = DriveHelper.download(ctx)
+        val json = d.getOrElse { return Result.failure(it) }
+        return restoreJson(ctx, json)
+    }
+}
+
+##### FILE: app/src/main/java/com/shoghly/backup/DriveHelper.kt
+package com.shoghly.backup
+
+import android.content.Context
+import com.google.android.gms.auth.api.signin.GoogleSignIn
+import com.google.api.client.extensions.android.http.AndroidHttp
+import com.google.api.client.googleapis.extensions.android.gms.auth.GoogleAccountCredential
+import com.google.api.client.http.ByteArrayContent
+import com.google.api.client.json.gson.GsonFactory
+import com.google.api.services.drive.Drive
+import com.google.api.services.drive.DriveScopes
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import com.google.api.services.drive.model.File as DriveFile
+
+object DriveHelper {
+    private const val NAME = "shoghly_backup.json"
+
+    private fun service(ctx: Context): Drive? {
+        val account = GoogleSignIn.getLastSignedInAccount(ctx)?.account ?: return null
+        val cred = GoogleAccountCredential.usingOAuth2(ctx, listOf(DriveScopes.DRIVE_FILE))
+        cred.selectedAccount = account
+        return Drive.Builder(
+            AndroidHttp.newCompatibleTransport(),
+            GsonFactory.getDefaultInstance(),
+            cred
+        ).setApplicationName("Shoghly").build()
+    }
+
+    private fun findId(d: Drive): String? =
+        d.files().list()
+            .setQ("name = '$NAME' and trashed = false")
+            .setSpaces("drive")
+            .setFields("files(id,name)")
+            .execute().files?.firstOrNull()?.id
+
+    suspend fun upload(ctx: Context, json: String): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            val d = service(ctx) ?: error("سجّل الدخول بحساب جوجل أولاً")
+            val content = ByteArrayContent("application/json", json.toByteArray(Charsets.UTF_8))
+            val id = findId(d)
+            if (id == null) {
+                d.files().create(DriveFile().setName(NAME), content).setFields("id").execute()
+            } else {
+                d.files().update(id, DriveFile(), content).execute()
+            }
+            Unit
+        }
+    }
+
+    suspend fun download(ctx: Context): Result<String> = withContext(Dispatchers.IO) {
+        runCatching {
+            val d = service(ctx) ?: error("سجّل الدخول بحساب جوجل أولاً")
+            val id = findId(d) ?: error("لا توجد نسخة احتياطية على Drive")
+            d.files().get(id).executeMediaAsInputStream().use {
+                it.bufferedReader(Charsets.UTF_8).readText()
+            }
+        }
+    }
+}
+
+##### FILE: app/src/main/java/com/shoghly/update/UpdateChecker.kt
+package com.shoghly.update
+
+import com.google.gson.JsonParser
+import com.shoghly.BuildConfig
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.net.HttpURLConnection
+import java.net.URL
+
+data class UpdateInfo(val versionName: String, val url: String)
+
+object UpdateChecker {
+    // يتم استبدال اسم الحساب تلقائياً أثناء البناء على GitHub
+    private const val OWNER = "YOUR_GITHUB_USERNAME"
+    private const val REPO = "Shoghly"
+
+    private fun parse(v: String): List<Int> =
+        v.trim().removePrefix("v").removePrefix("V").split(".")
+            .map { p -> p.takeWhile { it.isDigit() }.toIntOrNull() ?: 0 }
+
+    fun isNewer(remote: String, local: String): Boolean {
+        val a = parse(remote)
+        val b = parse(local)
+        for (i in 0 until maxOf(a.size, b.size)) {
+            val x = a.getOrElse(i) { 0 }
+            val y = b.getOrElse(i) { 0 }
+            if (x != y) return x > y
+        }
+        return false
+    }
+
+    /** يرجع null لو أنت على آخر إصدار */
+    suspend fun check(): Result<UpdateInfo?> = withContext(Dispatchers.IO) {
+        runCatching {
+            val c = URL("https://api.github.com/repos/$OWNER/$REPO/releases/latest")
+                .openConnection() as HttpURLConnection
+            c.connectTimeout = 8000
+            c.readTimeout = 8000
+            c.setRequestProperty("Accept", "application/vnd.github+json")
+            c.setRequestProperty("User-Agent", "Shoghly-App")
+            try {
+                if (c.responseCode == 404) return@runCatching null
+                if (c.responseCode != 200) error("HTTP ${c.responseCode}")
+                val body = c.inputStream.bufferedReader().readText()
+                val o = JsonParser.parseString(body).asJsonObject
+                val tag = o.get("tag_name").asString
+                if (!isNewer(tag, BuildConfig.VERSION_NAME)) return@runCatching null
+                var link = o.get("html_url").asString
+                val assets = o.getAsJsonArray("assets")
+                if (assets != null) {
+                    for (e in assets) {
+                        val obj = e.asJsonObject
+                        if (obj.get("name").asString.endsWith(".apk")) {
+                            link = obj.get("browser_download_url").asString
+                            break
+                        }
+                    }
+                }
+                UpdateInfo(tag.removePrefix("v"), link)
+            } finally {
+                c.disconnect()
+            }
+        }
+    }
+}
+
+##### FILE: app/src/main/java/com/shoghly/App.kt
+package com.shoghly
+
+import android.app.Application
+import com.shoghly.work.NotificationHelper
+import com.shoghly.work.Scheduler
+
+class App : Application() {
+    override fun onCreate() {
+        super.onCreate()
+        NotificationHelper.ensureChannel(this)
+        Scheduler.scheduleAll(this)
+    }
+}
+
+##### FILE: app/src/main/java/com/shoghly/MainActivity.kt
+package com.shoghly
+
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Bundle
+import android.content.Intent
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.lifecycleScope
+import com.shoghly.ui.AppNav
+import com.shoghly.ui.MainViewModel
+import com.shoghly.ui.ShoghlyTheme
+import kotlinx.coroutines.launch
+
+class MainActivity : ComponentActivity() {
+    private val vm: MainViewModel by viewModels()
+    private var route by mutableStateOf<String?>(null)
+
+    private val notifPermission =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        route = intent?.getStringExtra("route")
+
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+
+        lifecycleScope.launch {
+            vm.toasts.collect { Toast.makeText(this@MainActivity, it, Toast.LENGTH_LONG).show() }
+        }
+
+        setContent {
+            ShoghlyTheme {
+                AppNav(vm, route) { route = null }
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        route = intent.getStringExtra("route")
+    }
+
+    override fun onResume() {
+        super.onResume()
+        vm.refreshDay()
+    }
+}
+
+##### FILE: app/src/main/java/com/shoghly/ui/Theme.kt
+package com.shoghly.ui
+
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.platform.LocalLayoutDirection
+
+@Composable
+fun ShoghlyTheme(content: @Composable () -> Unit) {
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+        MaterialTheme(
+            colorScheme = lightColorScheme(
+                primary = Color(0xFF0F6E56),
+                secondary = Color(0xFF1D9E75)
+            ),
+            content = content
+        )
+    }
+}
+
+##### FILE: app/src/main/java/com/shoghly/ui/MainViewModel.kt
+package com.shoghly.ui
+
+import android.app.Application
+import android.content.Context
+import android.net.Uri
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.google.android.gms.auth.api.signin.GoogleSignIn
+import com.shoghly.backup.BackupManager
+import com.shoghly.backup.DriveHelper
+import com.shoghly.data.Attendance
+import com.shoghly.data.Expense
+import com.shoghly.data.Prefs
+import com.shoghly.data.Repository
+import com.shoghly.data.Trip
+import com.shoghly.time.TimeCorrector
+import com.shoghly.update.UpdateChecker
+import com.shoghly.update.UpdateInfo
+import com.shoghly.work.Scheduler
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.util.Calendar
+import java.util.Locale
+import java.util.TimeZone
+
+data class DayDetails(
+    val day: String,
+    val attendance: List<Attendance>,
+    val trips: List<Trip>,
+    val expenses: List<Expense>
+)
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class MainViewModel(app: Application) : AndroidViewModel(app) {
+    private val ctx: Context = app.applicationContext
+    private val repo = Repository(ctx)
+
+    private fun <T> Flow<T>.hot(init: T): StateFlow<T> =
+        stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), init)
+
+    // ---------- اليوم ----------
+    val day = MutableStateFlow(Repository.todayKey())
+    val todayAttendance: StateFlow<List<Attendance>> =
+        day.flatMapLatest { repo.attendance.observeDay(it) }.hot(emptyList<Attendance>())
+    val todayTrips: StateFlow<List<Trip>> =
+        day.flatMapLatest { repo.trips.observeDay(it) }.hot(emptyList<Trip>())
+    val todayExpenses: StateFlow<List<Expense>> =
+        day.flatMapLatest { repo.expenses.observeDay(it) }.hot(emptyList<Expense>())
+
+    // ---------- الأرشيف ----------
+    val query = MutableStateFlow("")
+    val searchResults: StateFlow<List<Trip>> = query.flatMapLatest { q ->
+        if (q.isBlank()) flowOf(emptyList<Trip>()) else repo.trips.search(q.trim())
+    }.hot(emptyList<Trip>())
+
+    val selectedDay = MutableStateFlow<String?>(null)
+    val dayDetails: StateFlow<DayDetails?> = selectedDay.flatMapLatest { d ->
+        if (d == null) {
+            flowOf<DayDetails?>(null)
+        } else {
+            combine(
+                repo.attendance.observeDay(d),
+                repo.trips.observeDay(d),
+                repo.expenses.observeDay(d)
+            ) { a, t, e -> DayDetails(d, a, t, e) as DayDetails? }
+        }
+    }.hot(null)
+
+    // ---------- الإعدادات ----------
+    val email = MutableStateFlow(GoogleSignIn.getLastSignedInAccount(ctx)?.email)
+    val backupMode = MutableStateFlow(Prefs.backupMode(ctx))
+    val lastBackup = MutableStateFlow(Prefs.lastBackup(ctx))
+    val busy = MutableStateFlow(false)
+
+    val update = MutableStateFlow<UpdateInfo?>(null)
+    val toasts = MutableSharedFlow<String>(extraBufferCapacity = 8)
+
+    init {
+        viewModelScope.launch { TimeCorrector.run(ctx) }
+        checkUpdate(false)
+    }
+
+    fun toast(msg: String) {
+        toasts.tryEmit(msg)
+    }
+
+    fun refreshDay() {
+        day.value = Repository.todayKey()
+        viewModelScope.launch { TimeCorrector.run(ctx) }
+    }
+
+    // ---------- الحضور ----------
+    fun recordAttendance(type: String) = viewModelScope.launch {
+        repo.recordAttendance(type)
+        toast(if (type == "IN") "تم تسجيل الحضور" else "تم تسجيل الانصراف")
+        Scheduler.enqueueTimeFix(ctx)
+        TimeCorrector.run(ctx)
+    }
+
+    // ---------- المشاوير والمصاريف ----------
+    fun addTrip(place: String, type: String, ts: Long, notes: String) = viewModelScope.launch {
+        repo.addTrip(place, type, ts, notes)
+    }
+
+    fun deleteTrip(t: Trip) = viewModelScope.launch { repo.trips.delete(t) }
+
+    fun addExpense(amount: Double, cat: String, details: String) = viewModelScope.launch {
+        repo.addExpense(amount, cat, details)
+    }
+
+    fun deleteExpense(e: Expense) = viewModelScope.launch { repo.expenses.delete(e) }
+
+    // ---------- الأرشيف ----------
+    fun selectDayFromUtc(utcMillis: Long) {
+        val c = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply { timeInMillis = utcMillis }
+        selectedDay.value = String.format(
+            Locale.US, "%04d-%02d-%02d",
+            c.get(Calendar.YEAR), c.get(Calendar.MONTH) + 1, c.get(Calendar.DAY_OF_MONTH)
+        )
+    }
+
+    // ---------- النسخ الاحتياطي ----------
+    fun onSignedIn(mail: String?) {
+        email.value = mail
+        toast("تم ربط الحساب")
+    }
+
+    fun onSignedOut() {
+        email.value = null
+    }
+
+    fun setBackupMode(mode: String) {
+        Prefs.setBackupMode(ctx, mode)
+        backupMode.value = mode
+        Scheduler.scheduleBackup(ctx, mode)
+    }
+
+    fun backupNow() = viewModelScope.launch {
+        busy.value = true
+        val r = BackupManager.backupToDrive(ctx)
+        busy.value = false
+        lastBackup.value = Prefs.lastBackup(ctx)
+        toast(if (r.isSuccess) "تم رفع النسخة الاحتياطية" else "فشل النسخ: ${r.exceptionOrNull()?.message}")
+    }
+
+    fun restoreFromDrive() = viewModelScope.launch {
+        busy.value = true
+        val r = BackupManager.restoreFromDrive(ctx)
+        busy.value = false
+        toast(if (r.isSuccess) "تمت الاستعادة بنجاح" else "فشلت الاستعادة: ${r.exceptionOrNull()?.message}")
+    }
+
+    fun exportLocal(uri: Uri) = viewModelScope.launch {
+        val r = withContext(Dispatchers.IO) {
+            runCatching {
+                val json = BackupManager.toJson(ctx)
+                ctx.contentResolver.openOutputStream(uri)?.use { it.write(json.toByteArray(Charsets.UTF_8)) }
+                    ?: error("تعذّر فتح الملف")
+            }
+        }
+        toast(if (r.isSuccess) "تم حفظ النسخة" else "فشل الحفظ: ${r.exceptionOrNull()?.message}")
+    }
+
+    fun importLocal(uri: Uri) = viewModelScope.launch {
+        val read = withContext(Dispatchers.IO) {
+            runCatching {
+                ctx.contentResolver.openInputStream(uri)?.use {
+                    it.bufferedReader(Charsets.UTF_8).readText()
+                } ?: error("تعذّر فتح الملف")
+            }
+        }
+        val json = read.getOrElse {
+            toast("فشلت القراءة: ${it.message}")
+            return@launch
+        }
+        val r = BackupManager.restoreJson(ctx, json)
+        toast(if (r.isSuccess) "تمت الاستعادة بنجاح" else "فشلت الاستعادة: ${r.exceptionOrNull()?.message}")
+    }
+
+    fun deleteOlderThanYear() = viewModelScope.launch {
+        val cutoff = System.currentTimeMillis() - 365L * 24 * 3600 * 1000
+        repo.deleteOlderThan(cutoff)
+        toast("تم حذف السجلات الأقدم من سنة")
+    }
+
+    // ---------- التحديثات ----------
+    fun checkUpdate(manual: Boolean) = viewModelScope.launch {
+        val r = UpdateChecker.check()
+        val info = r.getOrNull()
+        when {
+            r.isFailure -> if (manual) toast("تعذّر فحص التحديثات")
+            info != null -> update.value = info
+            manual -> toast("أنت على آخر إصدار")
+        }
+    }
+
+    fun dismissUpdate() {
+        update.value = null
+    }
+}
+
+##### FILE: app/src/main/java/com/shoghly/ui/Navigation.kt
+package com.shoghly.ui
+
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Payments
+import androidx.compose.material.icons.filled.Place
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+
+private data class Tab(val route: String, val label: String, val icon: ImageVector)
+
+private val tabs = listOf(
+    Tab("home", "الرئيسية", Icons.Default.Home),
+    Tab("trips", "المشاوير", Icons.Default.Place),
+    Tab("expenses", "المصاريف", Icons.Default.Payments),
+    Tab("archive", "الأرشيف", Icons.Default.History),
+    Tab("settings", "الإعدادات", Icons.Default.Settings)
+)
+
+@Composable
+fun AppNav(vm: MainViewModel, startRoute: String?, onRouteHandled: () -> Unit) {
+    val nav = rememberNavController()
+    val ctx = LocalContext.current
+    val backStack by nav.currentBackStackEntryAsState()
+    val update by vm.update.collectAsStateWithLifecycle()
+
+    LaunchedEffect(startRoute) {
+        if (startRoute != null) {
+            nav.navigate(startRoute) { launchSingleTop = true }
+            onRouteHandled()
+        }
+    }
+
+    update?.let { u ->
+        AlertDialog(
+            onDismissRequest = { vm.dismissUpdate() },
+            title = { Text("يوجد تحديث جديد") },
+            text = { Text("الإصدار الجديد: ${u.versionName}") },
+            confirmButton = {
+                TextButton(onClick = {
+                    ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u.url)))
+                    vm.dismissUpdate()
+                }) { Text("تحميل") }
+            },
+            dismissButton = {
+                TextButton(onClick = { vm.dismissUpdate() }) { Text("لاحقاً") }
+            }
+        )
+    }
+
+    Scaffold(
+        bottomBar = {
+            NavigationBar {
+                tabs.forEach { t ->
+                    NavigationBarItem(
+                        selected = backStack?.destination?.route == t.route,
+                        onClick = {
+                            nav.navigate(t.route) {
+                                popUpTo("home") { saveState = true }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                        },
+                        icon = { Icon(t.icon, contentDescription = t.label) },
+                        label = { Text(t.label) }
+                    )
+                }
+            }
+        }
+    ) { pad ->
+        NavHost(nav, startDestination = "home", modifier = Modifier.padding(pad)) {
+            composable("home") { HomeScreen(vm) }
+            composable("trips") { TripScreen(vm) }
+            composable("expenses") { ExpenseScreen(vm) }
+            composable("archive") { ArchiveScreen(vm) }
+            composable("settings") { SettingsScreen(vm) }
+        }
+    }
+}
+
+##### FILE: app/src/main/java/com/shoghly/ui/Common.kt
+package com.shoghly.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material3.Card
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.shoghly.data.AttType
+import com.shoghly.data.Attendance
+import com.shoghly.data.Expense
+import com.shoghly.data.Fmt
+import com.shoghly.data.Trip
+
+@Composable
+fun StatCard(label: String, value: String, modifier: Modifier = Modifier) {
+    Card(modifier) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(label, style = MaterialTheme.typography.labelLarge)
+            Text(value, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+@Composable
+fun SectionTitle(text: String) {
+    Text(text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+}
+
+@Composable
+fun TripRow(t: Trip, showDate: Boolean = false, onDelete: (() -> Unit)? = null) {
+    Card(Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(t.place, fontWeight = FontWeight.Bold)
+                val d = if (showDate) "${t.dayKey}  " else ""
+                Text("${t.taskType} • $d${Fmt.time(t.timestamp)}", style = MaterialTheme.typography.bodySmall)
+                if (t.notes.isNotBlank()) Text(t.notes, style = MaterialTheme.typography.bodyMedium)
+            }
+            if (onDelete != null) {
+                IconButton(onClick = onDelete) { Icon(Icons.Default.Delete, contentDescription = "حذف") }
+            }
+        }
+    }
+}
+
+@Composable
+fun ExpenseRow(e: Expense, onDelete: (() -> Unit)? = null) {
+    Card(Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("${e.category} • ${Fmt.money(e.amount)}", fontWeight = FontWeight.Bold)
+                Text(Fmt.time(e.timestamp), style = MaterialTheme.typography.bodySmall)
+                if (e.details.isNotBlank()) Text(e.details, style = MaterialTheme.typography.bodyMedium)
+            }
+            if (onDelete != null) {
+                IconButton(onClick = onDelete) { Icon(Icons.Default.Delete, contentDescription = "حذف") }
+            }
+        }
+    }
+}
+
+@Composable
+fun AttendanceRow(a: Attendance) {
+    Card(Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                if (a.type == AttType.IN) "حضور" else "انصراف",
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f)
+            )
+            Text(
+                "${Fmt.time(a.recordedTimestamp)}  " + if (a.isTimeVerified) "✓ موثّق" else "⏳ بانتظار التأكيد",
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
+    }
+}
+
+##### FILE: app/src/main/java/com/shoghly/ui/HomeScreen.kt
+package com.shoghly.ui
+
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.shoghly.data.AttType
+import com.shoghly.data.Fmt
+import com.shoghly.data.Repository
+import com.shoghly.data.ReportBuilder
+
+@Composable
+fun HomeScreen(vm: MainViewModel) {
+    val ctx = LocalContext.current
+    val day by vm.day.collectAsStateWithLifecycle()
+    val att by vm.todayAttendance.collectAsStateWithLifecycle()
+    val trips by vm.todayTrips.collectAsStateWithLifecycle()
+    val exps by vm.todayExpenses.collectAsStateWithLifecycle()
+
+    val isIn = att.lastOrNull()?.type == AttType.IN
+    val worked = Repository.workedMillis(att)
+    val firstIn = att.firstOrNull { it.type == AttType.IN }
+    val lastOut = att.lastOrNull { it.type == AttType.OUT }
+
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text("شغلي", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+        Text(day, style = MaterialTheme.typography.bodyMedium)
+
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    when {
+                        isIn -> "🟢 أنت حاضر الآن"
+                        att.isEmpty() -> "⚪ لم تسجّل حضور بعد"
+                        else -> "🔴 تم تسجيل الانصراف"
+                    },
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                firstIn?.let { Text("الحضور: ${Fmt.time(it.recordedTimestamp)}") }
+                lastOut?.let { Text("الانصراف: ${Fmt.time(it.recordedTimestamp)}") }
+                if (worked > 0) Text("ساعات العمل: ${Fmt.duration(worked)}")
+            }
+        }
+
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(
+                onClick = { vm.recordAttendance(AttType.IN) },
+                enabled = !isIn,
+                modifier = Modifier.weight(1f)
+            ) { Text("تسجيل حضور") }
+            Button(
+                onClick = { vm.recordAttendance(AttType.OUT) },
+                enabled = isIn,
+                modifier = Modifier.weight(1f)
+            ) { Text("تسجيل انصراف") }
+        }
+
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            StatCard("المشاوير", trips.size.toString(), Modifier.weight(1f))
+            StatCard("المصاريف", Fmt.money(exps.sumOf { it.amount }), Modifier.weight(1f))
+        }
+
+        OutlinedButton(
+            onClick = {
+                val text = ReportBuilder.build(day, att, trips, exps)
+                val send = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_TEXT, text)
+                }
+                try {
+                    ctx.startActivity(Intent(send).setPackage("com.whatsapp"))
+                } catch (_: ActivityNotFoundException) {
+                    ctx.startActivity(Intent.createChooser(send, "مشاركة التقرير"))
+                }
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Icon(Icons.Default.Share, contentDescription = null)
+            Text("  مشاركة تقرير اليوم")
+        }
+
+        if (att.isNotEmpty()) {
+            SectionTitle("سجل الحضور")
+            att.forEach { AttendanceRow(it) }
+        }
+    }
+}
+
+##### FILE: app/src/main/java/com/shoghly/ui/TripScreen.kt
+package com.shoghly.ui
+
+import android.app.TimePickerDialog
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.shoghly.data.Fmt
+import com.shoghly.data.TaskTypes
+import java.util.Calendar
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun TripScreen(vm: MainViewModel) {
+    val ctx = LocalContext.current
+    val trips by vm.todayTrips.collectAsStateWithLifecycle()
+
+    var place by remember { mutableStateOf("") }
+    var type by remember { mutableStateOf(TaskTypes.all.first()) }
+    var notes by remember { mutableStateOf("") }
+    var edited by remember { mutableStateOf(false) }
+    var timeMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+
+    LazyColumn(
+        Modifier.fillMaxSize().padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        item { SectionTitle("إضافة مشوار") }
+        item {
+            OutlinedTextField(
+                value = place, onValueChange = { place = it },
+                label = { Text("اسم المكان / الشركة") },
+                singleLine = true, modifier = Modifier.fillMaxWidth()
+            )
+        }
+        item {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TaskTypes.all.forEach { t ->
+                    FilterChip(selected = type == t, onClick = { type = t }, label = { Text(t) })
+                }
+            }
+        }
+        item {
+            OutlinedButton(
+                onClick = {
+                    val c = Calendar.getInstance().apply {
+                        timeInMillis = if (edited) timeMs else System.currentTimeMillis()
+                    }
+                    TimePickerDialog(ctx, { _, h, m ->
+                        val n = Calendar.getInstance()
+                        n.set(Calendar.HOUR_OF_DAY, h)
+                        n.set(Calendar.MINUTE, m)
+                        n.set(Calendar.SECOND, 0)
+                        timeMs = n.timeInMillis
+                        edited = true
+                    }, c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE), false).show()
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(if (edited) "الوقت: ${Fmt.time(timeMs)}" else "الوقت: الآن (اضغط للتعديل)")
+            }
+        }
+        item {
+            OutlinedTextField(
+                value = notes, onValueChange = { notes = it },
+                label = { Text("ملاحظات (اختياري)") },
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+        item {
+            Button(
+                onClick = {
+                    vm.addTrip(place, type, if (edited) timeMs else System.currentTimeMillis(), notes)
+                    place = ""; notes = ""; edited = false
+                },
+                enabled = place.isNotBlank(),
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("حفظ المشوار") }
+        }
+        item { SectionTitle("مشاوير اليوم (${trips.size})") }
+        items(trips, key = { it.id }) { t -> TripRow(t, onDelete = { vm.deleteTrip(t) }) }
+    }
+}
+
+##### FILE: app/src/main/java/com/shoghly/ui/ExpenseScreen.kt
+package com.shoghly.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.shoghly.data.ExpenseCategories
+import com.shoghly.data.Fmt
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun ExpenseScreen(vm: MainViewModel) {
+    val exps by vm.todayExpenses.collectAsStateWithLifecycle()
+
+    var amount by remember { mutableStateOf("") }
+    var cat by remember { mutableStateOf(ExpenseCategories.all.first()) }
+    var details by remember { mutableStateOf("") }
+    val parsed = Fmt.parseAmount(amount)
+
+    LazyColumn(
+        Modifier.fillMaxSize().padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        item { SectionTitle("إضافة مصروف") }
+        item {
+            OutlinedTextField(
+                value = amount, onValueChange = { amount = it },
+                label = { Text("المبلغ") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+        item {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ExpenseCategories.all.forEach { c ->
+                    FilterChip(selected = cat == c, onClick = { cat = c }, label = { Text(c) })
+                }
+            }
+        }
+        item {
+            OutlinedTextField(
+                value = details, onValueChange = { details = it },
+                label = { Text("التفاصيل") },
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+        item {
+            Button(
+                onClick = {
+                    vm.addExpense(parsed ?: 0.0, cat, details)
+                    amount = ""; details = ""
+                },
+                enabled = parsed != null && parsed > 0,
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("حفظ المصروف") }
+        }
+        item { SectionTitle("مصاريف اليوم — الإجمالي ${Fmt.money(exps.sumOf { it.amount })}") }
+        items(exps, key = { it.id }) { e -> ExpenseRow(e, onDelete = { vm.deleteExpense(e) }) }
+    }
+}
+
+##### FILE: app/src/main/java/com/shoghly/ui/ArchiveScreen.kt
+package com.shoghly.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.shoghly.data.Fmt
+import com.shoghly.data.Repository
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ArchiveScreen(vm: MainViewModel) {
+    val query by vm.query.collectAsStateWithLifecycle()
+    val results by vm.searchResults.collectAsStateWithLifecycle()
+    val details by vm.dayDetails.collectAsStateWithLifecycle()
+    var showPicker by remember { mutableStateOf(false) }
+
+    LazyColumn(
+        Modifier.fillMaxSize().padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        item {
+            OutlinedTextField(
+                value = query, onValueChange = { vm.query.value = it },
+                label = { Text("ابحث باسم المكان أو الملاحظات") },
+                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                singleLine = true, modifier = Modifier.fillMaxWidth()
+            )
+        }
+        item {
+            OutlinedButton(onClick = { showPicker = true }, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Default.CalendarMonth, contentDescription = null)
+                Text("  عرض يوم محدد")
+            }
+        }
+
+        if (query.isNotBlank()) {
+            item { SectionTitle("نتائج البحث (${results.size})") }
+            items(results, key = { it.id }) { t -> TripRow(t, showDate = true) }
+        } else {
+            val d = details
+            if (d != null) {
+                item { SectionTitle("يوم ${d.day}") }
+                val worked = Repository.workedMillis(d.attendance)
+                item { SectionTitle("الحضور والانصراف") }
+                if (d.attendance.isEmpty()) item { Text("لا يوجد تسجيل") }
+                items(d.attendance, key = { it.id }) { AttendanceRow(it) }
+                if (worked > 0) item { Text("إجمالي ساعات العمل: ${Fmt.duration(worked)}") }
+
+                item { SectionTitle("المشاوير (${d.trips.size})") }
+                items(d.trips, key = { it.id }) { TripRow(it) }
+
+                item { SectionTitle("المصاريف — ${Fmt.money(d.expenses.sumOf { it.amount })}") }
+                items(d.expenses, key = { it.id }) { ExpenseRow(it) }
+            }
+        }
+    }
+
+    if (showPicker) {
+        val st = rememberDatePickerState()
+        DatePickerDialog(
+            onDismissRequest = { showPicker = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    st.selectedDateMillis?.let { vm.selectDayFromUtc(it) }
+                    vm.query.value = ""
+                    showPicker = false
+                }) { Text("عرض") }
+            },
+            dismissButton = { TextButton(onClick = { showPicker = false }) { Text("إلغاء") } }
+        ) { DatePicker(state = st) }
+    }
+}
+
+##### FILE: app/src/main/java/com/shoghly/ui/SettingsScreen.kt
+package com.shoghly.ui
+
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.google.android.gms.auth.api.signin.GoogleSignIn
+import com.google.android.gms.auth.api.signin.GoogleSignInOptions
+import com.google.android.gms.common.api.ApiException
+import com.google.android.gms.common.api.Scope
+import com.google.api.services.drive.DriveScopes
+import com.shoghly.BuildConfig
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun SettingsScreen(vm: MainViewModel) {
+    val ctx = LocalContext.current
+    val email by vm.email.collectAsStateWithLifecycle()
+    val mode by vm.backupMode.collectAsStateWithLifecycle()
+    val last by vm.lastBackup.collectAsStateWithLifecycle()
+    val busy by vm.busy.collectAsStateWithLifecycle()
+
+    var confirmRestoreDrive by remember { mutableStateOf(false) }
+    var confirmDelete by remember { mutableStateOf(false) }
+    var pendingImport by remember { mutableStateOf<android.net.Uri?>(null) }
+
+    fun client() = GoogleSignIn.getClient(
+        ctx,
+        GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
+            .requestEmail()
+            .requestScopes(Scope(DriveScopes.DRIVE_FILE))
+            .build()
+    )
+
+    val signIn = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
+        try {
+            val acc = GoogleSignIn.getSignedInAccountFromIntent(res.data).getResult(ApiException::class.java)
+            vm.onSignedIn(acc.email)
+        } catch (e: ApiException) {
+            vm.toast("فشل تسجيل الدخول (رمز ${e.statusCode}) — تأكد من إعداد OAuth")
+        }
+    }
+    val exportDoc = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri -> if (uri != null) vm.exportLocal(uri) }
+    val importDoc = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri -> if (uri != null) pendingImport = uri }
+
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+
+        SectionTitle("حساب جوجل")
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (email == null) {
+                    Text("غير مرتبط")
+                    Button(onClick = { signIn.launch(client().signInIntent) }, modifier = Modifier.fillMaxWidth()) {
+                        Text("تسجيل الدخول بحساب جوجل")
+                    }
+                } else {
+                    Text("مرتبط: $email")
+                    OutlinedButton(onClick = {
+                        client().signOut().addOnCompleteListener { vm.onSignedOut() }
+                    }, modifier = Modifier.fillMaxWidth()) { Text("تسجيل الخروج") }
+                }
+            }
+        }
+
+        SectionTitle("النسخ الاحتياطي التلقائي")
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("off" to "مغلق", "weekly" to "أسبوعي", "monthly" to "شهري").forEach { (k, v) ->
+                        FilterChip(selected = mode == k, onClick = { vm.setBackupMode(k) }, label = { Text(v) })
+                    }
+                }
+                Text(
+                    "آخر نسخة ناجحة: " + if (last == 0L) "لا يوجد"
+                    else SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(Date(last))
+                )
+                Button(
+                    onClick = { vm.backupNow() },
+                    enabled = email != null && !busy,
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("نسخ احتياطي الآن") }
+                OutlinedButton(
+                    onClick = { confirmRestoreDrive = true },
+                    enabled = email != null && !busy,
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("استعادة من Google Drive") }
+            }
+        }
+
+        SectionTitle("ملف محلي")
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(
+                    onClick = { exportDoc.launch("shoghly_backup.json") },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("حفظ نسخة JSON على الموبايل") }
+                OutlinedButton(
+                    onClick = { importDoc.launch(arrayOf("*/*")) },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("استعادة من ملف JSON") }
+            }
+        }
+
+        SectionTitle("البيانات")
+        OutlinedButton(onClick = { confirmDelete = true }, modifier = Modifier.fillMaxWidth()) {
+            Text("حذف السجلات الأقدم من سنة")
+        }
+
+        SectionTitle("التحديثات")
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("الإصدار الحالي: ${BuildConfig.VERSION_NAME}")
+                OutlinedButton(onClick = { vm.checkUpdate(true) }, modifier = Modifier.fillMaxWidth()) {
+                    Text("فحص التحديثات")
+                }
+            }
+        }
+    }
+
+    if (confirmRestoreDrive) {
+        ConfirmDialog(
+            "استعادة من Drive",
+            "سيتم استبدال كل بياناتك الحالية بالنسخة الموجودة على Drive. متأكد؟",
+            onYes = { confirmRestoreDrive = false; vm.restoreFromDrive() },
+            onNo = { confirmRestoreDrive = false }
+        )
+    }
+    pendingImport?.let { uri ->
+        ConfirmDialog(
+            "استعادة من ملف",
+            "سيتم استبدال كل بياناتك الحالية بمحتوى الملف. متأكد؟",
+            onYes = { pendingImport = null; vm.importLocal(uri) },
+            onNo = { pendingImport = null }
+        )
+    }
+    if (confirmDelete) {
+        ConfirmDialog(
+            "حذف السجلات القديمة",
+            "سيتم حذف الحضور والمشاوير والمصاريف الأقدم من سنة نهائياً. يُفضّل عمل نسخة احتياطية أولاً. متأكد؟",
+            onYes = { confirmDelete = false; vm.deleteOlderThanYear() },
+            onNo = { confirmDelete = false }
+        )
+    }
+}
+
+@Composable
+private fun ConfirmDialog(title: String, msg: String, onYes: () -> Unit, onNo: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onNo,
+        title = { Text(title) },
+        text = { Text(msg) },
+        confirmButton = { TextButton(onClick = onYes) { Text("نعم") } },
+        dismissButton = { TextButton(onClick = onNo) { Text("إلغاء") } }
+    )
+}
