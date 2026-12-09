@@ -1,0 +1,1091 @@
+##### FILE: app/build.gradle.kts
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+    id("org.jetbrains.kotlin.plugin.compose")
+    id("com.google.devtools.ksp")
+}
+
+// رقم الإصدار بييجي من GitHub Actions تلقائياً (رقم التشغيل)
+val vCode = (project.findProperty("appVersionCode") as String?)?.toIntOrNull() ?: 1
+val vName = (project.findProperty("appVersionName") as String?) ?: "1.0.0"
+
+android {
+    namespace = "com.shoghly"
+    compileSdk = 34
+
+    defaultConfig {
+        applicationId = "com.shoghly"
+        minSdk = 24
+        targetSdk = 34
+        versionCode = vCode
+        versionName = vName
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    kotlinOptions {
+        jvmTarget = "17"
+    }
+
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
+
+    packaging {
+        resources {
+            excludes += setOf(
+                "/META-INF/{AL2.0,LGPL2.1}",
+                "META-INF/DEPENDENCIES",
+                "META-INF/INDEX.LIST",
+                "META-INF/LICENSE*",
+                "META-INF/NOTICE*"
+            )
+        }
+    }
+}
+
+dependencies {
+    implementation("androidx.core:core-ktx:1.13.1")
+    implementation("androidx.activity:activity-compose:1.9.2")
+    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.6")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.6")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.6")
+    implementation("androidx.navigation:navigation-compose:2.8.2")
+
+    // Compose
+    implementation(platform("androidx.compose:compose-bom:2024.09.00"))
+    implementation("androidx.compose.ui:ui")
+    implementation("androidx.compose.ui:ui-tooling-preview")
+    implementation("androidx.compose.material3:material3")
+    implementation("androidx.compose.material:material-icons-extended")
+
+    // Room
+    implementation("androidx.room:room-runtime:2.6.1")
+    implementation("androidx.room:room-ktx:2.6.1")
+    ksp("androidx.room:room-compiler:2.6.1")
+
+    // WorkManager
+    implementation("androidx.work:work-runtime-ktx:2.9.1")
+
+    // JSON
+    implementation("com.google.code.gson:gson:2.11.0")
+
+    // Google Sign-In + Drive API v3
+    implementation("com.google.android.gms:play-services-auth:21.2.0")
+    implementation("com.google.api-client:google-api-client-android:2.2.0") {
+        exclude(group = "org.apache.httpcomponents")
+    }
+    implementation("com.google.apis:google-api-services-drive:v3-rev20220815-2.0.0") {
+        exclude(group = "org.apache.httpcomponents")
+    }
+    implementation("com.google.http-client:google-http-client-gson:1.43.3")
+}
+
+##### FILE: app/src/main/res/values/strings_exp.xml
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="period_day">Today</string>
+    <string name="period_week">Last 7 days</string>
+    <string name="period_month">This month</string>
+    <string name="period_custom">Custom range</string>
+    <string name="exp_total">Total expenses</string>
+    <string name="exp_count">%1$d items</string>
+    <string name="exp_trips_part">Trip expenses</string>
+    <string name="exp_general_part">General expenses</string>
+    <string name="exp_by_category">By category</string>
+    <string name="exp_add_general">+ General expense</string>
+    <string name="exp_none">No expenses in this period</string>
+    <string name="exp_for_trip">Trip: %1$s</string>
+    <string name="exp_list_title">Expense details</string>
+    <string name="trip_expenses">Trip expenses</string>
+    <string name="trip_exp_hint">Trip expenses appear automatically in the day\'s expenses.</string>
+    <string name="trip_exp_total">Trip expenses total: %1$s</string>
+    <string name="trip_expense_line">Expenses: %1$s</string>
+    <string name="ask_expenses_title">Add expenses?</string>
+    <string name="ask_expenses_body">Do you have expenses for this trip?</string>
+    <string name="ask_expenses_yes">Add expenses</string>
+    <string name="ask_expenses_no">Not now</string>
+    <string name="toast_up_to_date_v">You are on the latest version (%1$s). Latest published release: %2$s</string>
+    <string name="toast_no_release">No release is published on GitHub yet</string>
+</resources>
+
+##### FILE: app/src/main/res/values-ar/strings_exp.xml
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="period_day">اليوم</string>
+    <string name="period_week">آخر 7 أيام</string>
+    <string name="period_month">الشهر الحالي</string>
+    <string name="period_custom">فترة محددة</string>
+    <string name="exp_total">إجمالي المصاريف</string>
+    <string name="exp_count">%1$d بند</string>
+    <string name="exp_trips_part">مصاريف المشاوير</string>
+    <string name="exp_general_part">مصاريف عامة</string>
+    <string name="exp_by_category">حسب البند</string>
+    <string name="exp_add_general">+ مصروف عام</string>
+    <string name="exp_none">لا توجد مصاريف في هذه الفترة</string>
+    <string name="exp_for_trip">مشوار: %1$s</string>
+    <string name="exp_list_title">تفاصيل المصاريف</string>
+    <string name="trip_expenses">مصاريف المشوار</string>
+    <string name="trip_exp_hint">مصاريف المشوار تظهر تلقائياً في مصاريف اليوم.</string>
+    <string name="trip_exp_total">إجمالي مصاريف المشوار: %1$s</string>
+    <string name="trip_expense_line">المصاريف: %1$s</string>
+    <string name="ask_expenses_title">إضافة مصاريف؟</string>
+    <string name="ask_expenses_body">هل عندك مصاريف لهذا المشوار؟</string>
+    <string name="ask_expenses_yes">إضافة مصاريف</string>
+    <string name="ask_expenses_no">ليس الآن</string>
+    <string name="toast_up_to_date_v">أنت على آخر إصدار (%1$s). آخر إصدار منشور: %2$s</string>
+    <string name="toast_no_release">لا يوجد إصدار منشور على GitHub بعد</string>
+</resources>
+
+##### FILE: app/src/main/java/com/shoghly/data/Entities.kt
+package com.shoghly.data
+
+import androidx.annotation.StringRes
+import androidx.room.Entity
+import androidx.room.Index
+import androidx.room.PrimaryKey
+import com.shoghly.R
+
+object AttType {
+    const val IN = "IN"
+    const val OUT = "OUT"
+}
+
+object TaskTypes {
+    val all = listOf("DELIVERY", "COLLECTION", "INSPECTION", "MAINTENANCE", "OTHER")
+
+    @StringRes
+    fun label(key: String): Int = when (key) {
+        "DELIVERY" -> R.string.task_delivery
+        "COLLECTION" -> R.string.task_collection
+        "INSPECTION" -> R.string.task_inspection
+        "MAINTENANCE" -> R.string.task_maintenance
+        else -> R.string.task_other
+    }
+}
+
+object ExpenseCategories {
+    val all = listOf("TRANSPORT", "PURCHASES", "MEALS", "FUEL", "TIPS", "OTHER")
+
+    @StringRes
+    fun label(key: String): Int = when (key) {
+        "TRANSPORT" -> R.string.cat_transport
+        "PURCHASES" -> R.string.cat_purchases
+        "MEALS" -> R.string.cat_meals
+        "FUEL" -> R.string.cat_fuel
+        "TIPS" -> R.string.cat_tips
+        else -> R.string.cat_other
+    }
+}
+
+object TripStatus {
+    const val PENDING = "PENDING"
+    const val DONE = "DONE"
+    const val CANCELLED = "CANCELLED"
+    val all = listOf(PENDING, DONE, CANCELLED)
+
+    @StringRes
+    fun label(key: String): Int = when (key) {
+        DONE -> R.string.status_done
+        CANCELLED -> R.string.status_cancelled
+        else -> R.string.status_pending
+    }
+}
+
+object CancelReasons {
+    val all = listOf("NOT_THERE", "CLOSED", "POSTPONED", "OTHER")
+
+    @StringRes
+    fun label(key: String): Int = when (key) {
+        "NOT_THERE" -> R.string.reason_not_there
+        "CLOSED" -> R.string.reason_closed
+        "POSTPONED" -> R.string.reason_postponed
+        else -> R.string.reason_other
+    }
+}
+
+object AttKind {
+    const val PHOTO = "PHOTO"
+    const val INVOICE = "INVOICE"
+}
+
+@Entity(tableName = "attendance", indices = [Index("dayKey")])
+data class Attendance(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val type: String,
+    val recordedTimestamp: Long,
+    val elapsedAtRecord: Long,
+    val bootCount: Int,
+    val isTimeVerified: Boolean = false,
+    val dayKey: String
+)
+
+@Entity(tableName = "trips", indices = [Index("dayKey")])
+data class Trip(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val place: String,
+    val taskType: String,
+    val timestamp: Long,
+    val notes: String = "",
+    val dayKey: String,
+    val status: String = TripStatus.PENDING,
+    val cancelReason: String = ""
+)
+
+@Entity(tableName = "attachments", indices = [Index("tripId")])
+data class Attachment(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val tripId: Long,
+    val kind: String,
+    val path: String,
+    val name: String,
+    val createdAt: Long
+)
+
+/** tripId = 0 يعني مصروف عام مش تابع لمشوار */
+@Entity(tableName = "expenses", indices = [Index("dayKey")])
+data class Expense(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val amount: Double,
+    val category: String,
+    val details: String = "",
+    val timestamp: Long,
+    val dayKey: String,
+    val tripId: Long = 0
+)
+
+##### FILE: app/src/main/java/com/shoghly/data/ExtraDao.kt
+package com.shoghly.data
+
+import androidx.room.Dao
+import androidx.room.Query
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface ExtraDao {
+    @Query("SELECT * FROM expenses WHERE dayKey BETWEEN :from AND :to ORDER BY timestamp")
+    fun observeExpenses(from: String, to: String): Flow<List<Expense>>
+
+    @Query("SELECT * FROM trips WHERE dayKey BETWEEN :from AND :to ORDER BY timestamp")
+    fun observeTrips(from: String, to: String): Flow<List<Trip>>
+
+    @Query("SELECT * FROM expenses WHERE tripId = :id ORDER BY timestamp")
+    suspend fun expensesForTrip(id: Long): List<Expense>
+
+    @Query("UPDATE expenses SET dayKey = :day WHERE tripId = :id")
+    suspend fun moveTripExpenses(id: Long, day: String)
+
+    @Query("DELETE FROM expenses WHERE tripId = :id")
+    suspend fun deleteExpensesForTrip(id: Long)
+}
+
+##### FILE: app/src/main/java/com/shoghly/data/AppDatabase.kt
+package com.shoghly.data
+
+import android.content.Context
+import androidx.room.Database
+import androidx.room.Room
+import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
+
+@Database(
+    entities = [Attendance::class, Trip::class, Expense::class, Attachment::class],
+    version = 3,
+    exportSchema = false
+)
+abstract class AppDatabase : RoomDatabase() {
+    abstract fun attendanceDao(): AttendanceDao
+    abstract fun tripDao(): TripDao
+    abstract fun expenseDao(): ExpenseDao
+    abstract fun attachmentDao(): AttachmentDao
+    abstract fun extraDao(): ExtraDao
+
+    companion object {
+        @Volatile private var instance: AppDatabase? = null
+
+        private val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE trips ADD COLUMN status TEXT NOT NULL DEFAULT 'DONE'")
+                db.execSQL("ALTER TABLE trips ADD COLUMN cancelReason TEXT NOT NULL DEFAULT ''")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS attachments (" +
+                        "id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "tripId INTEGER NOT NULL, kind TEXT NOT NULL, path TEXT NOT NULL, " +
+                        "name TEXT NOT NULL, createdAt INTEGER NOT NULL)"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS index_attachments_tripId ON attachments (tripId)"
+                )
+            }
+        }
+
+        private val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE expenses ADD COLUMN tripId INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
+        fun get(context: Context): AppDatabase =
+            instance ?: synchronized(this) {
+                instance ?: Room.databaseBuilder(
+                    context.applicationContext,
+                    AppDatabase::class.java,
+                    "shoghly.db"
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build().also { instance = it }
+            }
+    }
+}
+
+##### FILE: app/src/main/java/com/shoghly/data/Repository.kt
+package com.shoghly.data
+
+import android.content.Context
+import android.os.SystemClock
+import android.provider.Settings
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+class Repository(context: Context) {
+    private val ctx = context.applicationContext
+    private val db = AppDatabase.get(ctx)
+    val attendance = db.attendanceDao()
+    val trips = db.tripDao()
+    val expenses = db.expenseDao()
+    val attachments = db.attachmentDao()
+    val extra = db.extraDao()
+
+    /** تسجيل حضور/انصراف فوري بدون إنترنت */
+    suspend fun recordAttendance(type: String): Long {
+        val now = System.currentTimeMillis()
+        return attendance.insert(
+            Attendance(
+                type = type,
+                recordedTimestamp = now,
+                elapsedAtRecord = SystemClock.elapsedRealtime(),
+                bootCount = bootCount(ctx),
+                isTimeVerified = false,
+                dayKey = dayKey(now)
+            )
+        )
+    }
+
+    /** يحفظ مشوار جديد (existing = null) أو يعدّل مشوار موجود، مع مرفقاته ومصاريفه */
+    suspend fun saveTrip(
+        existing: Trip?,
+        place: String,
+        type: String,
+        ts: Long,
+        status: String,
+        reason: String,
+        notes: String,
+        add: List<Attachment>,
+        remove: List<Attachment>,
+        addExp: List<Expense> = emptyList(),
+        removeExp: List<Expense> = emptyList()
+    ) {
+        val reasonValue = if (status == TripStatus.CANCELLED) reason else ""
+        val day = dayKey(ts)
+        val id: Long
+        if (existing == null) {
+            id = trips.insert(
+                Trip(
+                    place = place.trim(), taskType = type, timestamp = ts,
+                    notes = notes.trim(), dayKey = day,
+                    status = status, cancelReason = reasonValue
+                )
+            )
+        } else {
+            trips.update(
+                existing.copy(
+                    place = place.trim(), taskType = type, timestamp = ts,
+                    notes = notes.trim(), dayKey = day,
+                    status = status, cancelReason = reasonValue
+                )
+            )
+            id = existing.id
+            if (existing.dayKey != day) extra.moveTripExpenses(id, day)
+        }
+        if (addExp.isNotEmpty()) {
+            expenses.insertAll(addExp.map { it.copy(id = 0, tripId = id, dayKey = day, timestamp = ts) })
+        }
+        for (e in removeExp) expenses.delete(e)
+        if (add.isNotEmpty()) attachments.insertAll(add.map { it.copy(tripId = id) })
+        for (a in remove) {
+            attachments.delete(a)
+            File(a.path).delete()
+        }
+    }
+
+    suspend fun deleteTrip(t: Trip) {
+        attachments.forTrip(t.id).forEach { File(it.path).delete() }
+        attachments.deleteForTrip(t.id)
+        extra.deleteExpensesForTrip(t.id)
+        trips.delete(t)
+    }
+
+    /** مصروف عام (مش تابع لمشوار) */
+    suspend fun addExpense(amount: Double, category: String, details: String) {
+        val now = System.currentTimeMillis()
+        expenses.insert(
+            Expense(
+                amount = amount, category = category,
+                details = details.trim(), timestamp = now, dayKey = dayKey(now), tripId = 0
+            )
+        )
+    }
+
+    suspend fun deleteOlderThan(ts: Long) {
+        attachments.forOldTrips(ts).forEach { File(it.path).delete() }
+        attachments.deleteForOldTrips(ts)
+        attendance.deleteOlderThan(ts)
+        trips.deleteOlderThan(ts)
+        expenses.deleteOlderThan(ts)
+    }
+
+    companion object {
+        fun dayKey(ts: Long): String =
+            SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(ts))
+
+        fun todayKey(): String = dayKey(System.currentTimeMillis())
+
+        fun bootCount(ctx: Context): Int =
+            Settings.Global.getInt(ctx.contentResolver, Settings.Global.BOOT_COUNT, -1)
+
+        /** إجمالي ساعات العمل: يزاوج كل حضور مع أول انصراف بعده */
+        fun workedMillis(list: List<Attendance>): Long {
+            var total = 0L
+            var start: Long? = null
+            for (a in list.sortedBy { it.recordedTimestamp }) {
+                if (a.type == AttType.IN) {
+                    if (start == null) start = a.recordedTimestamp
+                } else if (start != null) {
+                    total += a.recordedTimestamp - start
+                    start = null
+                }
+            }
+            return total
+        }
+    }
+}
+
+##### FILE: app/src/main/java/com/shoghly/update/UpdateChecker.kt
+package com.shoghly.update
+
+import com.google.gson.JsonParser
+import com.shoghly.BuildConfig
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.net.HttpURLConnection
+import java.net.URL
+
+data class UpdateInfo(val versionName: String, val url: String)
+
+/** latest = أعلى إصدار منشور (أو null لو مفيش)، update = موجود لو أحدث من المثبّت */
+data class UpdateCheck(val latest: String?, val update: UpdateInfo?)
+
+object UpdateChecker {
+    // يتم استبدال اسم الحساب تلقائياً أثناء البناء على GitHub
+    private const val OWNER = "YOUR_GITHUB_USERNAME"
+    private const val REPO = "Shoghly"
+
+    private fun parse(v: String): List<Int> =
+        v.trim().removePrefix("v").removePrefix("V").split(".")
+            .map { p -> p.takeWhile { it.isDigit() }.toIntOrNull() ?: 0 }
+
+    fun isNewer(remote: String, local: String): Boolean {
+        val a = parse(remote)
+        val b = parse(local)
+        for (i in 0 until maxOf(a.size, b.size)) {
+            val x = a.getOrElse(i) { 0 }
+            val y = b.getOrElse(i) { 0 }
+            if (x != y) return x > y
+        }
+        return false
+    }
+
+    suspend fun check(): Result<UpdateCheck> = withContext(Dispatchers.IO) {
+        runCatching {
+            val c = URL("https://api.github.com/repos/$OWNER/$REPO/releases?per_page=10")
+                .openConnection() as HttpURLConnection
+            c.connectTimeout = 8000
+            c.readTimeout = 8000
+            c.setRequestProperty("Accept", "application/vnd.github+json")
+            c.setRequestProperty("User-Agent", "Shoghly-App")
+            try {
+                if (c.responseCode == 404) return@runCatching UpdateCheck(null, null)
+                if (c.responseCode != 200) error("HTTP ${c.responseCode}")
+                val body = c.inputStream.bufferedReader().readText()
+                val arr = JsonParser.parseString(body).asJsonArray
+
+                var bestTag: String? = null
+                var bestUrl = ""
+                for (e in arr) {
+                    val o = e.asJsonObject
+                    if (o.get("draft")?.asBoolean == true) continue
+                    val tag = o.get("tag_name").asString
+                    val cur = bestTag
+                    if (cur == null || isNewer(tag, cur)) {
+                        bestTag = tag
+                        var link = o.get("html_url").asString
+                        val assets = o.getAsJsonArray("assets")
+                        if (assets != null) {
+                            for (a in assets) {
+                                val obj = a.asJsonObject
+                                if (obj.get("name").asString.endsWith(".apk")) {
+                                    link = obj.get("browser_download_url").asString
+                                    break
+                                }
+                            }
+                        }
+                        bestUrl = link
+                    }
+                }
+                val tag = bestTag ?: return@runCatching UpdateCheck(null, null)
+                val clean = tag.removePrefix("v")
+                UpdateCheck(
+                    clean,
+                    if (isNewer(tag, BuildConfig.VERSION_NAME)) UpdateInfo(clean, bestUrl) else null
+                )
+            } finally {
+                c.disconnect()
+            }
+        }
+    }
+}
+
+##### FILE: app/src/main/java/com/shoghly/ui/Common.kt
+package com.shoghly.ui
+
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.shoghly.R
+import com.shoghly.data.AttType
+import com.shoghly.data.Attendance
+import com.shoghly.data.CancelReasons
+import com.shoghly.data.Expense
+import com.shoghly.data.ExpenseCategories
+import com.shoghly.data.Fmt
+import com.shoghly.data.TaskTypes
+import com.shoghly.data.Trip
+import com.shoghly.data.TripStatus
+
+fun Context.findActivity(): Activity? {
+    var c: Context = this
+    while (c is ContextWrapper) {
+        if (c is Activity) return c
+        c = c.baseContext
+    }
+    return null
+}
+
+@Composable
+fun AppCard(
+    modifier: Modifier = Modifier,
+    container: Color = Color.White,
+    border: Color = Line,
+    content: @Composable () -> Unit
+) {
+    Card(
+        modifier = modifier,
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = container),
+        border = BorderStroke(1.dp, border)
+    ) { content() }
+}
+
+@Composable
+fun StatusBadge(status: String) {
+    val (bg, fg) = when (status) {
+        TripStatus.DONE -> Color(0xFFDDF3EA) to Color(0xFF0B5A44)
+        TripStatus.CANCELLED -> Color(0xFFFBE4E1) to Color(0xFF9B2C1F)
+        else -> Color(0xFFFDF0D5) to Color(0xFF7A4B00)
+    }
+    Surface(shape = RoundedCornerShape(99.dp), color = bg) {
+        Text(
+            stringResource(TripStatus.label(status)),
+            color = fg,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+        )
+    }
+}
+
+@Composable
+fun StatCard(label: String, value: String, modifier: Modifier = Modifier, valueColor: Color = Ink) {
+    AppCard(modifier) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(label, style = MaterialTheme.typography.labelMedium, color = Muted)
+            Text(
+                value,
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
+                color = valueColor
+            )
+        }
+    }
+}
+
+@Composable
+fun SectionTitle(text: String) {
+    Text(text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+}
+
+@Composable
+fun TripRow(
+    t: Trip,
+    showDate: Boolean = false,
+    attachCount: Int = 0,
+    expenseTotal: Double = 0.0,
+    onClick: (() -> Unit)? = null,
+    onDelete: (() -> Unit)? = null
+) {
+    val typeLabel = stringResource(TaskTypes.label(t.taskType))
+    AppCard(
+        Modifier
+            .fillMaxWidth()
+            .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier)
+    ) {
+        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(t.place, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f, fill = false))
+                    StatusBadge(t.status)
+                }
+                val d = if (showDate) "${t.dayKey}  " else ""
+                Text("$typeLabel • $d${Fmt.time(t.timestamp)}", style = MaterialTheme.typography.bodySmall, color = Muted)
+                if (t.status == TripStatus.CANCELLED && t.cancelReason.isNotBlank()) {
+                    Text(
+                        stringResource(R.string.reason_line, stringResource(CancelReasons.label(t.cancelReason))),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color(0xFF9B2C1F)
+                    )
+                }
+                if (t.notes.isNotBlank()) {
+                    Text(stringResource(R.string.note_line, t.notes), style = MaterialTheme.typography.bodySmall, color = Muted)
+                }
+                if (expenseTotal > 0) {
+                    Text(
+                        stringResource(R.string.trip_expense_line, Fmt.money(expenseTotal)),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Ink,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+                if (attachCount > 0) {
+                    Text(
+                        stringResource(R.string.attached_n, attachCount),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Teal,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
+            if (onDelete != null) {
+                IconButton(onClick = onDelete) { Icon(Icons.Default.Delete, contentDescription = null) }
+            }
+        }
+    }
+}
+
+@Composable
+fun ExpenseRow(
+    e: Expense,
+    tripName: String? = null,
+    onClick: (() -> Unit)? = null,
+    onDelete: (() -> Unit)? = null
+) {
+    val catLabel = stringResource(ExpenseCategories.label(e.category))
+    AppCard(
+        Modifier
+            .fillMaxWidth()
+            .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier)
+    ) {
+        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("$catLabel • ${Fmt.money(e.amount)}", fontWeight = FontWeight.Bold)
+                Text(Fmt.time(e.timestamp), style = MaterialTheme.typography.bodySmall, color = Muted)
+                if (tripName != null) {
+                    Text(
+                        stringResource(R.string.exp_for_trip, tripName),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Teal,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+                if (e.details.isNotBlank()) Text(e.details, style = MaterialTheme.typography.bodyMedium)
+            }
+            if (onDelete != null) {
+                IconButton(onClick = onDelete) { Icon(Icons.Default.Delete, contentDescription = null) }
+            }
+        }
+    }
+}
+
+@Composable
+fun AttendanceRow(a: Attendance) {
+    val status = stringResource(if (a.isTimeVerified) R.string.att_verified else R.string.att_pending)
+    AppCard(Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                stringResource(if (a.type == AttType.IN) R.string.att_in else R.string.att_out),
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f)
+            )
+            Text("${Fmt.time(a.recordedTimestamp)}  $status", style = MaterialTheme.typography.bodySmall, color = Muted)
+        }
+    }
+}
+
+##### FILE: app/src/main/java/com/shoghly/ui/MainViewModel.kt
+package com.shoghly.ui
+
+import android.app.Application
+import android.content.Context
+import android.net.Uri
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.google.android.gms.auth.api.signin.GoogleSignIn
+import com.shoghly.BuildConfig
+import com.shoghly.R
+import com.shoghly.backup.BackupManager
+import com.shoghly.data.AttType
+import com.shoghly.data.Attendance
+import com.shoghly.data.Attachment
+import com.shoghly.data.Expense
+import com.shoghly.data.Prefs
+import com.shoghly.data.Repository
+import com.shoghly.data.Trip
+import com.shoghly.data.TripStatus
+import com.shoghly.i18n.LocaleHelper
+import com.shoghly.time.TimeCorrector
+import com.shoghly.update.UpdateChecker
+import com.shoghly.update.UpdateInfo
+import com.shoghly.work.Scheduler
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.util.Calendar
+import java.util.Locale
+import java.util.TimeZone
+
+data class DayDetails(
+    val day: String,
+    val attendance: List<Attendance>,
+    val trips: List<Trip>,
+    val expenses: List<Expense>
+)
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class MainViewModel(app: Application) : AndroidViewModel(app) {
+    private val ctx: Context = app.applicationContext
+    private val repo = Repository(ctx)
+
+    private fun s(id: Int, vararg a: Any): String = LocaleHelper.str(ctx, id, *a)
+
+    private fun <T> Flow<T>.hot(init: T): StateFlow<T> =
+        stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), init)
+
+    // ---------- اليوم ----------
+    val day = MutableStateFlow(Repository.todayKey())
+    val todayAttendance: StateFlow<List<Attendance>> =
+        day.flatMapLatest { repo.attendance.observeDay(it) }.hot(emptyList<Attendance>())
+    val todayTrips: StateFlow<List<Trip>> =
+        day.flatMapLatest { repo.trips.observeDay(it) }.hot(emptyList<Trip>())
+    val todayExpenses: StateFlow<List<Expense>> =
+        day.flatMapLatest { repo.expenses.observeDay(it) }.hot(emptyList<Expense>())
+    val todayAttachments: StateFlow<List<Attachment>> =
+        day.flatMapLatest { repo.attachments.observeByDay(it) }.hot(emptyList<Attachment>())
+
+    // ---------- المصاريف حسب الفترة ----------
+    /** DAY / WEEK / MONTH / CUSTOM */
+    val period = MutableStateFlow("DAY")
+    val customRange = MutableStateFlow<Pair<String, String>?>(null)
+
+    private fun rangeFor(p: String, c: Pair<String, String>?, today: String): Pair<String, String> {
+        val cal = Calendar.getInstance()
+        return when (p) {
+            "WEEK" -> {
+                cal.add(Calendar.DAY_OF_YEAR, -6)
+                Repository.dayKey(cal.timeInMillis) to today
+            }
+            "MONTH" -> {
+                cal.set(Calendar.DAY_OF_MONTH, 1)
+                Repository.dayKey(cal.timeInMillis) to today
+            }
+            "CUSTOM" -> c ?: (today to today)
+            else -> today to today
+        }
+    }
+
+    val expRange: StateFlow<Pair<String, String>> =
+        combine(period, customRange, day) { p, c, d -> rangeFor(p, c, d) }
+            .hot(Repository.todayKey() to Repository.todayKey())
+
+    val rangeExpenses: StateFlow<List<Expense>> =
+        expRange.flatMapLatest { repo.extra.observeExpenses(it.first, it.second) }.hot(emptyList<Expense>())
+    val rangeTrips: StateFlow<List<Trip>> =
+        expRange.flatMapLatest { repo.extra.observeTrips(it.first, it.second) }.hot(emptyList<Trip>())
+
+    private fun utcKey(utcMillis: Long): String {
+        val c = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply { timeInMillis = utcMillis }
+        return String.format(
+            Locale.US, "%04d-%02d-%02d",
+            c.get(Calendar.YEAR), c.get(Calendar.MONTH) + 1, c.get(Calendar.DAY_OF_MONTH)
+        )
+    }
+
+    fun setCustomRange(startUtc: Long, endUtc: Long) {
+        customRange.value = utcKey(startUtc) to utcKey(endUtc)
+        period.value = "CUSTOM"
+    }
+
+    // ---------- الأرشيف ----------
+    val query = MutableStateFlow("")
+    val searchResults: StateFlow<List<Trip>> = query.flatMapLatest { q ->
+        if (q.isBlank()) flowOf(emptyList<Trip>()) else repo.trips.search(q.trim())
+    }.hot(emptyList<Trip>())
+
+    val selectedDay = MutableStateFlow<String?>(null)
+    val dayDetails: StateFlow<DayDetails?> = selectedDay.flatMapLatest { d ->
+        if (d == null) {
+            flowOf<DayDetails?>(null)
+        } else {
+            combine(
+                repo.attendance.observeDay(d),
+                repo.trips.observeDay(d),
+                repo.expenses.observeDay(d)
+            ) { a, t, e -> DayDetails(d, a, t, e) as DayDetails? }
+        }
+    }.hot(null)
+
+    // ---------- الإعدادات ----------
+    val email = MutableStateFlow(GoogleSignIn.getLastSignedInAccount(ctx)?.email)
+    val backupMode = MutableStateFlow(Prefs.backupMode(ctx))
+    val lastBackup = MutableStateFlow(Prefs.lastBackup(ctx))
+    val busy = MutableStateFlow(false)
+
+    val update = MutableStateFlow<UpdateInfo?>(null)
+    val toasts = MutableSharedFlow<String>(extraBufferCapacity = 8)
+
+    init {
+        viewModelScope.launch { TimeCorrector.run(ctx) }
+        checkUpdate(false)
+    }
+
+    fun toast(msg: String) {
+        toasts.tryEmit(msg)
+    }
+
+    fun refreshDay() {
+        day.value = Repository.todayKey()
+        viewModelScope.launch { TimeCorrector.run(ctx) }
+    }
+
+    // ---------- الحضور ----------
+    fun recordAttendance(type: String) = viewModelScope.launch {
+        repo.recordAttendance(type)
+        if (type == AttType.IN) {
+            Scheduler.onCheckIn(ctx)
+            toast(s(R.string.toast_checked_in))
+        } else {
+            Scheduler.onCheckOut(ctx)
+            toast(s(R.string.toast_checked_out))
+        }
+        Scheduler.enqueueTimeFix(ctx)
+        TimeCorrector.run(ctx)
+    }
+
+    // ---------- المشاوير ----------
+    suspend fun getTrip(id: Long): Trip? = repo.trips.get(id)
+
+    suspend fun getAttachments(tripId: Long): List<Attachment> = repo.attachments.forTrip(tripId)
+
+    suspend fun getTripExpenses(tripId: Long): List<Expense> = repo.extra.expensesForTrip(tripId)
+
+    fun saveTrip(
+        existing: Trip?,
+        place: String,
+        type: String,
+        ts: Long,
+        status: String,
+        reason: String,
+        notes: String,
+        add: List<Attachment>,
+        remove: List<Attachment>,
+        addExp: List<Expense> = emptyList(),
+        removeExp: List<Expense> = emptyList()
+    ) = viewModelScope.launch {
+        repo.saveTrip(existing, place, type, ts, status, reason, notes, add, remove, addExp, removeExp)
+    }
+
+    fun setTripStatus(t: Trip, status: String, reason: String = "") = viewModelScope.launch {
+        repo.trips.update(
+            t.copy(
+                status = status,
+                cancelReason = if (status == TripStatus.CANCELLED) reason else ""
+            )
+        )
+    }
+
+    fun deleteTrip(t: Trip) = viewModelScope.launch { repo.deleteTrip(t) }
+
+    // ---------- المصاريف ----------
+    /** مصروف عام (مش تابع لمشوار) */
+    fun addExpense(amount: Double, cat: String, details: String) = viewModelScope.launch {
+        repo.addExpense(amount, cat, details)
+    }
+
+    fun deleteExpense(e: Expense) = viewModelScope.launch { repo.expenses.delete(e) }
+
+    // ---------- الأرشيف ----------
+    fun selectDayFromUtc(utcMillis: Long) {
+        selectedDay.value = utcKey(utcMillis)
+    }
+
+    // ---------- النسخ الاحتياطي ----------
+    fun onSignedIn(mail: String?) {
+        email.value = mail
+        toast(s(R.string.toast_account_linked))
+    }
+
+    fun onSignedOut() {
+        email.value = null
+    }
+
+    fun setBackupMode(mode: String) {
+        Prefs.setBackupMode(ctx, mode)
+        backupMode.value = mode
+        Scheduler.scheduleBackup(ctx, mode)
+    }
+
+    fun backupNow() = viewModelScope.launch {
+        busy.value = true
+        val r = BackupManager.backupToDrive(ctx)
+        busy.value = false
+        lastBackup.value = Prefs.lastBackup(ctx)
+        toast(
+            if (r.isSuccess) s(R.string.toast_backup_ok)
+            else s(R.string.toast_backup_fail, r.exceptionOrNull()?.message ?: "")
+        )
+    }
+
+    fun restoreFromDrive() = viewModelScope.launch {
+        busy.value = true
+        val r = BackupManager.restoreFromDrive(ctx)
+        busy.value = false
+        toast(
+            if (r.isSuccess) s(R.string.toast_restore_ok)
+            else s(R.string.toast_restore_fail, r.exceptionOrNull()?.message ?: "")
+        )
+    }
+
+    fun exportLocal(uri: Uri) = viewModelScope.launch {
+        val r = withContext(Dispatchers.IO) {
+            runCatching {
+                val json = BackupManager.toJson(ctx)
+                ctx.contentResolver.openOutputStream(uri)?.use { it.write(json.toByteArray(Charsets.UTF_8)) }
+                    ?: error(s(R.string.err_open_file))
+            }
+        }
+        toast(
+            if (r.isSuccess) s(R.string.toast_saved)
+            else s(R.string.toast_save_fail, r.exceptionOrNull()?.message ?: "")
+        )
+    }
+
+    fun importLocal(uri: Uri) = viewModelScope.launch {
+        val read = withContext(Dispatchers.IO) {
+            runCatching {
+                ctx.contentResolver.openInputStream(uri)?.use {
+                    it.bufferedReader(Charsets.UTF_8).readText()
+                } ?: error(s(R.string.err_open_file))
+            }
+        }
+        val json = read.getOrElse {
+            toast(s(R.string.toast_read_fail, it.message ?: ""))
+            return@launch
+        }
+        val r = BackupManager.restoreJson(ctx, json)
+        toast(
+            if (r.isSuccess) s(R.string.toast_restore_ok)
+            else s(R.string.toast_restore_fail, r.exceptionOrNull()?.message ?: "")
+        )
+    }
+
+    fun deleteOlderThanYear() = viewModelScope.launch {
+        val cutoff = System.currentTimeMillis() - 365L * 24 * 3600 * 1000
+        repo.deleteOlderThan(cutoff)
+        toast(s(R.string.toast_deleted_old))
+    }
+
+    // ---------- التحديثات ----------
+    fun checkUpdate(manual: Boolean) = viewModelScope.launch {
+        val r = UpdateChecker.check()
+        val res = r.getOrNull()
+        val upd = res?.update
+        when {
+            r.isFailure -> if (manual) toast(s(R.string.toast_update_fail))
+            upd != null -> update.value = upd
+            manual -> {
+                val latest = res?.latest
+                toast(
+                    if (latest == null) s(R.string.toast_no_release)
+                    else s(R.string.toast_up_to_date_v, BuildConfig.VERSION_NAME, latest)
+                )
+            }
+        }
+    }
+
+    fun dismissUpdate() {
+        update.value = null
+    }
+}
