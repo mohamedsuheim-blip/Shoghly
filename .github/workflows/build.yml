@@ -5,13 +5,24 @@ on:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
     env:
       DEBUG_KEYSTORE_B64: ${{ secrets.DEBUG_KEYSTORE_B64 }}
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
+
+      - name: Require signing key
+        run: |
+          if [ -z "$DEBUG_KEYSTORE_B64" ]; then
+            echo "::error::Add the DEBUG_KEYSTORE_B64 secret first"
+            exit 1
+          fi
 
       - name: Split source bundle
         run: |
@@ -38,16 +49,22 @@ jobs:
         with:
           gradle-version: 8.9
 
-      - name: Use fixed signing key (optional)
-        if: env.DEBUG_KEYSTORE_B64 != ''
+      - name: Use fixed signing key
         run: |
           mkdir -p ~/.android
           echo "$DEBUG_KEYSTORE_B64" | base64 -d > ~/.android/debug.keystore
 
-      - name: Build debug APK
-        run: gradle assembleDebug --stacktrace
+      - name: Build APK
+        run: gradle assembleDebug --stacktrace -PappVersionCode=${{ github.run_number }} -PappVersionName=1.0.${{ github.run_number }}
 
       - uses: actions/upload-artifact@v4
         with:
           name: app-debug-apk
           path: app/build/outputs/apk/debug/*.apk
+
+      - name: Publish release
+        run: |
+          gh release create "v1.0.${{ github.run_number }}" app/build/outputs/apk/debug/app-debug.apk \
+            --target ${{ github.sha }} \
+            --title "v1.0.${{ github.run_number }}" \
+            --notes "Automatic build"
